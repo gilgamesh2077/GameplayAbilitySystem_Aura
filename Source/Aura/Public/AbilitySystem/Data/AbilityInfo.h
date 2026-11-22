@@ -3,7 +3,6 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "AuraGameplayTags.h"
 #include "GameplayTagContainer.h"
 #include "Engine/DataAsset.h"
 #include "AbilityInfo.generated.h"
@@ -16,7 +15,7 @@ struct FAuraAbilityInfo
 	GENERATED_BODY()
 	
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)
-	FGameplayTag AbilityTag = FAuraGameplayTags::Get().Abilities_None;
+	FGameplayTag AbilityTag = FGameplayTag();
 	
 	UPROPERTY(BlueprintReadOnly)
 	FGameplayTag InputTag = FGameplayTag();

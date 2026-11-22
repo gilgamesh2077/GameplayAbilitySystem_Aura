@@ -20,16 +20,20 @@ UWaitCooldownChange* UWaitCooldownChange::WaitForCooldownChange(UAbilitySystemCo
 	AbilitySystemComponent->RegisterGameplayTagEvent(InCooldownTag,EGameplayTagEventType::NewOrRemoved).AddUObject(WaitCooldownChange,&UWaitCooldownChange::CooldownTagChanged);
 	//记录何时开始
 	AbilitySystemComponent->OnActiveGameplayEffectAddedDelegateToSelf.AddUObject(WaitCooldownChange,&UWaitCooldownChange::OnActiveEffectAdded);
-	
+	//绑定时的冷却刷新
+	if (UWorld* World = AbilitySystemComponent->GetWorld())
+	{
+		World->GetTimerManager().SetTimerForNextTick(WaitCooldownChange, &UWaitCooldownChange::ReplayCurrentCooldown);
+	}
 	return WaitCooldownChange;
 }
 
 void UWaitCooldownChange::EndTask()
 {
-	if (!IsValid(ASC)) return;
 	
+	if (!IsValid(ASC)) {SetReadyToDestroy();return;}
 	ASC->RegisterGameplayTagEvent(CooldownTag,EGameplayTagEventType::NewOrRemoved).RemoveAll(this);
-	
+	ASC->OnActiveGameplayEffectAddedDelegateToSelf.RemoveAll(this);
 	SetReadyToDestroy();
 	MarkAsGarbage();
 }
@@ -53,17 +57,27 @@ void UWaitCooldownChange::OnActiveEffectAdded(UAbilitySystemComponent* TargetASC
 	
 	if (AssetTags.HasTagExact(CooldownTag) || GrantedTags.HasTagExact(CooldownTag))
 	{
-		FGameplayEffectQuery GameplayEffectQuery = FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(CooldownTag.GetSingleTagContainer());
-		TArray<float> TimesRemaining = ASC->GetActiveEffectsTimeRemaining(GameplayEffectQuery);
-		if (TimesRemaining.Num()>0)
-		{
-			float TimeRemaining = TimesRemaining[0];
-			for (int32 i = 1 ;i<TimesRemaining.Num();++i)
-			{
-				TimeRemaining = FMath::Max(TimeRemaining , TimesRemaining[i]);
-			}
-			
-			CooldownStart.Broadcast(TimeRemaining);
-		}
+		const FActiveGameplayEffect* ActiveGE = ASC->GetActiveGameplayEffect(ActiveEffectHandle);
+		if (!ActiveGE) return;
+		const float TimeRemaining = ActiveGE->GetDuration();
+		CooldownStart.Broadcast(FMath::Max(TimeRemaining, 0.f));
+	}
+}
+
+void UWaitCooldownChange::ReplayCurrentCooldown()
+{
+	if (!IsValid(ASC) || !CooldownTag.IsValid()) return;
+	
+	const FGameplayEffectQuery Query = FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(CooldownTag.GetSingleTagContainer());
+
+	const TArray<TPair<float, float>> Pairs = ASC->GetActiveEffectsTimeRemainingAndDuration(Query);
+	float MaxRemaining = 0.f;
+	for (const TPair<float, float>& Pair : Pairs)   // Key = remaining, Value = duration
+	{
+		MaxRemaining = FMath::Max(MaxRemaining, Pair.Key);
+	}
+	if (MaxRemaining > 0.f)
+	{
+		CooldownStart.Broadcast(MaxRemaining);
 	}
 }

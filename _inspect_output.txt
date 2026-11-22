@@ -1,0 +1,48 @@
+=== GE_FireArea ===
+asset: <Object '/Game/Blueprints/Actor/Area/GE_FireArea.GE_FireArea' (0x000001867FDD0C00) Class 'Blueprint'>
+cdo: <Object '/Game/Blueprints/Actor/Area/GE_FireArea.Default__GE_FireArea_C' (0x000001867FBEF000) Class 'GE_FireArea_C'>
+  duration_policy = <GameplayEffectDurationType.INFINITE: 1>
+  period = <Struct 'ScalableFloat' (0x000001867FBEF2B8) {value: 1.000000, curve: {curve_table: None, row_name: ""}, registry_type: {name: ""}}>
+  stacking_type = <GameplayEffectStackingType.AGGREGATE_BY_TARGET: 2>
+  stack_limit_count = 3
+  stack_expiration_policy = <GameplayEffectStackingExpirationPolicy.REMOVE_SINGLE_STACK_AND_REFRESH_DURATION: 1>
+  bExecuteOnServerOnly ERR GameplayEffect: Failed to find property 'bExecuteOnServerOnly' for attribute 'bExecuteOnServerOnly' on 'GE_FireArea_C'
+  bSuppressStackingCues = False
+  bDenyOverlap ERR GameplayEffect: Failed to find property 'bDenyOverlap' for attribute 'bDenyOverlap' on 'GE_FireArea_C'
+  modifiers = [{}]
+  gameplay_cues = []
+  inherit_tags ERR GameplayEffect: Failed to find property 'inherit_tags' for attribute 'inherit_tags' on 'GE_FireArea_C'
+=== BP_FireArea ===
+asset: <Object '/Game/Blueprints/Actor/Area/BP_FireArea.BP_FireArea' (0x0000018582F71800) Class 'Blueprint'>
+cdo: <Object '/Game/Blueprints/Actor/Area/BP_FireArea.Default__BP_FireArea_C' (0x0000018582F73600) Class 'BP_FireArea_C'>
+  infinite_effect_application_policy = <EffectApplicationPolicy.APPLY_ON_OVERLAP: 0>
+  infinite_effect_removal_policy = <EffectRemovalPolicy.REMOVE_ON_END_OVERLAP: 0>
+  b_destroy_on_effect_application ERR AuraEffectActor: Failed to find property 'b_destroy_on_effect_application' for attribute 'b_destroy_on_effect_application' on 'BP_FireArea_C'
+  b_apply_effects_to_enemy ERR AuraEffectActor: Failed to find property 'b_apply_effects_to_enemy' for attribute 'b_apply_effects_to_enemy' on 'BP_FireArea_C'
+  replicates = False
+blank map: <Object '/Temp/Untitled_1.Untitled' (0x0000018582616C00) Class 'World'>
+spawned: <Object '/Temp/Untitled_1.Untitled:PersistentLevel.BP_FireArea_C_0' (0x0000018582298A00) Class 'BP_FireArea_C'>
+ comp: Box BoxComponent
+  collision_enabled ERR BoxComponent: Failed to find property 'collision_enabled' for attribute 'collision_enabled' on 'BoxComponent'
+  collision_profile_name ERR BoxComponent: Failed to find property 'collision_profile_name' for attribute 'collision_profile_name' on 'BoxComponent'
+  collision_object_type ERR BoxComponent: Failed to find property 'collision_object_type' for attribute 'collision_object_type' on 'BoxComponent'
+  generate_overlap_events = True
+  box_extent = <Struct 'Vector' (0x000001866E8C4508) {x: 32.000000, y: 32.000000, z: 32.000000}>
+  sphere_radius ERR BoxComponent: Failed to find property 'sphere_radius' for attribute 'sphere_radius' on 'BoxComponent'
+  relative_location = <Struct 'Vector' (0x000001866E8C4080) {x: 0.000000, y: 0.000000, z: 0.000000}>
+   response <CollisionChannel.ECC_PAWN: 2> = <CollisionResponseType.ECR_OVERLAP: 1>
+   response <CollisionChannel.ECC_WORLD_DYNAMIC: 1> = <CollisionResponseType.ECR_IGNORE: 0>
+   response <CollisionChannel.ECC_WORLD_STATIC: 0> = <CollisionResponseType.ECR_OVERLAP: 1>
+   response <CollisionChannel.ECC_VISIBILITY: 3> = <CollisionResponseType.ECR_IGNORE: 0>
+ comp: FireEffect NiagaraComponent
+  collision_enabled ERR NiagaraComponent: Failed to find property 'collision_enabled' for attribute 'collision_enabled' on 'NiagaraComponent'
+  collision_profile_name ERR NiagaraComponent: Failed to find property 'collision_profile_name' for attribute 'collision_profile_name' on 'NiagaraComponent'
+  collision_object_type ERR NiagaraComponent: Failed to find property 'collision_object_type' for attribute 'collision_object_type' on 'NiagaraComponent'
+  generate_overlap_events = False
+  box_extent ERR NiagaraComponent: Failed to find property 'box_extent' for attribute 'box_extent' on 'NiagaraComponent'
+  sphere_radius ERR NiagaraComponent: Failed to find property 'sphere_radius' for attribute 'sphere_radius' on 'NiagaraComponent'
+  relative_location = <Struct 'Vector' (0x000001858261C180) {x: 0.000000, y: 0.000000, z: 0.000000}>
+   response <CollisionChannel.ECC_PAWN: 2> = <CollisionResponseType.ECR_BLOCK: 2>
+   response <CollisionChannel.ECC_WORLD_DYNAMIC: 1> = <CollisionResponseType.ECR_BLOCK: 2>
+   response <CollisionChannel.ECC_WORLD_STATIC: 0> = <CollisionResponseType.ECR_BLOCK: 2>
+   response <CollisionChannel.ECC_VISIBILITY: 3> = <CollisionResponseType.ECR_IGNORE: 0>

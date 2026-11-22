@@ -257,14 +257,18 @@ void UAuraAbilitySystemComponent::ServerSpendSpellPoint_Implementation(const FGa
 {
 	if (FGameplayAbilitySpec* AbilitySpec = GetSpecFromAbilityTag(AbilityTag))
 	{
-		if (GetAvatarActor()->Implements<UPlayerInterface>())
-		{
-			IPlayerInterface::Execute_AddToSpellPoints(GetAvatarActor(),-1);
-		}
-		
-		const FAuraGameplayTags GameplayTags = FAuraGameplayTags::Get();
-		
+		const FAuraGameplayTags& GameplayTags = FAuraGameplayTags::Get();
 		FGameplayTag Status = GetStatusFromSpec(*AbilitySpec);
+		const bool bStatusValid =
+			Status.MatchesTagExact(GameplayTags.Abilities_Status_Eligible) ||
+			Status.MatchesTagExact(GameplayTags.Abilities_Status_Unlocked) ||
+			Status.MatchesTagExact(GameplayTags.Abilities_Status_Equipped);
+		
+		if (!GetAvatarActor()) return;
+		if (!GetAvatarActor()->Implements<UPlayerInterface>()) return;
+		if (IPlayerInterface::Execute_GetSpellPoints(GetAvatarActor()) <= 0 || !bStatusValid) return;
+		IPlayerInterface::Execute_AddToSpellPoints(GetAvatarActor(),-1);
+		
 		if (Status.MatchesTagExact(GameplayTags.Abilities_Status_Eligible))
 		{
 			AbilitySpec->GetDynamicSpecSourceTags().RemoveTag(GameplayTags.Abilities_Status_Eligible);
@@ -313,7 +317,7 @@ void UAuraAbilitySystemComponent::ClientEquipAbility_Implementation(const FGamep
 	AbilityEquipped.Broadcast(AbilityTag,Status,Slot ,PreviousSlot);
 }
 
-bool UAuraAbilitySystemComponent::GetDescriptionsByAbilityTag(const FGameplayTag& AbilityTag, FString& OutDescription,
+bool UAuraAbilitySystemComponent::GetDescriptionsByAbilityTag(UAbilityInfo* AbilityInfo, const FGameplayTag& AbilityTag, FString& OutDescription,
                                                               FString& OutNextLevelDescription)
 {
 	if (const FGameplayAbilitySpec* AbilitySpec = GetSpecFromAbilityTag(AbilityTag))
@@ -325,7 +329,6 @@ bool UAuraAbilitySystemComponent::GetDescriptionsByAbilityTag(const FGameplayTag
 			return true;
 		}
 	}
-	const UAbilityInfo* AbilityInfo = UAuraAbilitySystemLibrary::GetAbilityInfo(GetAvatarActor());
 	if (!AbilityTag.IsValid() || AbilityTag.MatchesTagExact(FAuraGameplayTags::Get().Abilities_None))
 	{
 		OutDescription = FString();
@@ -374,7 +377,7 @@ void UAuraAbilitySystemComponent::UpdateAbilityStatuses(int32 Level)
 	UAbilityInfo* AbilityInfo = UAuraAbilitySystemLibrary::GetAbilityInfo(GetAvatarActor());
 	for (const FAuraAbilityInfo& Info : AbilityInfo->AbilityInformation)
 	{
-		if (!Info.AbilityTag.IsValid()) return;
+		if (!Info.AbilityTag.IsValid()) continue;
 		if (Level < Info.LevelRequirement) continue;
 		if (GetSpecFromAbilityTag(Info.AbilityTag) == nullptr)
 		{

@@ -3,6 +3,7 @@
 
 #include "UI/WidgetController/OverlayWidgetController.h"
 
+#include "AuraGameplayTags.h"
 #include "AbilitySystem/AuraAbilitySystemComponent.h"
 #include "AbilitySystem/AuraAttributeSet.h"
 #include "AbilitySystem/Data/AbilityInfo.h"
@@ -16,8 +17,8 @@ void UOverlayWidgetController::BroadcastInitialValues()
 	OnHealthChanged.Broadcast(GetAuraAS()->GetHealth());
 	OnMaxManaChanged.Broadcast(GetAuraAS()->GetMaxMana());
 	OnManaChanged.Broadcast(GetAuraAS()->GetMana());
-	OnXPPercentChangedDelegate.Broadcast(GetXPBarPercentForXP(AuraPlayerState->GetXP()));
-	OnPlayerLevelChangedDelegate.Broadcast(AuraPlayerState->GetPlayerLevel());
+	OnXPPercentChangedDelegate.Broadcast(GetXPBarPercentForXP(GetAuraPS()->GetXP()));
+	OnPlayerLevelChangedDelegate.Broadcast(GetAuraPS()->GetPlayerLevel());
 }
 
 void UOverlayWidgetController::BindCallbacksToDependencies()

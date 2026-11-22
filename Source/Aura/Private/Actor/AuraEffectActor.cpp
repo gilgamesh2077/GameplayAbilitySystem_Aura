@@ -10,6 +10,7 @@
 AAuraEffectActor::AAuraEffectActor()
 {
 	PrimaryActorTick.bCanEverTick = false;
+	bReplicates = true;
 	
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>("SceneRoot"));
 }
@@ -40,9 +41,9 @@ void AAuraEffectActor::ApplyEffectToTarget(AActor* ActorTarget, TSubclassOf<UGam
 		ActiveEffectHandles.Add(ActiveEffectHandle,TargetASC);
 	}
 	
-	if (!bIsInfinite)
+	if (!bIsInfinite && bDestroyOnEffectApplication && HasAuthority())
 	{
-		Destroy();
+		Destroy(true , true);
 	}
 }
 

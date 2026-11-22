@@ -7,6 +7,7 @@
 
 #include "AuraAbilitySystemComponent.generated.h"
 
+class UAbilityInfo;
 DECLARE_MULTICAST_DELEGATE_OneParam(FEffectAssetTags, const FGameplayTagContainer& /* AssetTags */);
 DECLARE_MULTICAST_DELEGATE(FAbilitiesGiven);
 DECLARE_DELEGATE_OneParam(FForEachAbility,const FGameplayAbilitySpec&);
@@ -62,7 +63,7 @@ public:
 	UFUNCTION(Client,Reliable)
 	void ClientEquipAbility(const FGameplayTag& AbilityTag,const FGameplayTag& Status,const FGameplayTag& Slot,const FGameplayTag& PreviousSlot);
 	
-	bool GetDescriptionsByAbilityTag(const FGameplayTag& AbilityTag,FString &OutDescription,FString &OutNextLevelDescription);
+	bool GetDescriptionsByAbilityTag(UAbilityInfo* AbilityInfo,const FGameplayTag& AbilityTag,FString &OutDescription,FString &OutNextLevelDescription);
 	
 	void ClearSlot(FGameplayAbilitySpec* Spec);
 	

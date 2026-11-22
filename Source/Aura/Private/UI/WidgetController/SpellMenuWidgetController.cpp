@@ -24,7 +24,7 @@ void USpellMenuWidgetController::BindCallbacksToDependencies()
 			ShouldEnableButtons(StatusTag,CurrentSpellPoints,bShouldEnableSpellPointsButton,bShouldEnableEquipButton);
 			FString Description;
 			FString NextLevelDescription;
-			GetAuraASC()->GetDescriptionsByAbilityTag(AbilityTag,Description,NextLevelDescription);
+			GetAuraASC()->GetDescriptionsByAbilityTag(AbilityInfo,AbilityTag,Description,NextLevelDescription);
 			OnSpellGlobeSelectedDelegate.Broadcast(bShouldEnableSpellPointsButton,bShouldEnableEquipButton,Description,NextLevelDescription);
 		}
 		
@@ -48,7 +48,7 @@ void USpellMenuWidgetController::BindCallbacksToDependencies()
 		ShouldEnableButtons(SelectedAbility.Status,CurrentSpellPoints,bShouldEnableSpellPointsButton,bShouldEnableEquipButton);
 		FString Description;
 		FString NextLevelDescription;
-		GetAuraASC()->GetDescriptionsByAbilityTag(SelectedAbility.Ability,Description,NextLevelDescription);
+		GetAuraASC()->GetDescriptionsByAbilityTag(AbilityInfo,SelectedAbility.Ability,Description,NextLevelDescription);
 		OnSpellGlobeSelectedDelegate.Broadcast(bShouldEnableSpellPointsButton,bShouldEnableEquipButton,Description,NextLevelDescription);
 	});
 }
@@ -85,7 +85,7 @@ void USpellMenuWidgetController::SpellGlobeSelected(const FGameplayTag& AbilityT
 	ShouldEnableButtons(AbilityStatus,SpellPoints,bShouldEnableSpellPointsButton,bShouldEnableEquipButton);
 	FString Description;
 	FString NextLevelDescription;
-	GetAuraASC()->GetDescriptionsByAbilityTag(AbilityTag,Description,NextLevelDescription);
+	GetAuraASC()->GetDescriptionsByAbilityTag(AbilityInfo,AbilityTag,Description,NextLevelDescription);
 	OnSpellGlobeSelectedDelegate.Broadcast(bShouldEnableSpellPointsButton,bShouldEnableEquipButton,Description,NextLevelDescription);
 }
 

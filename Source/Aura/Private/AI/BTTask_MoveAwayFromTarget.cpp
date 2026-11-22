@@ -204,7 +204,7 @@ void UBTTask_MoveAwayFromTarget::TickTask(UBehaviorTreeComponent& OwnerComp, uin
 	}
 
 	// 2) 无进展保护：玩家更快 / 被地形卡住时别无限后撤
-	if (Dist2D <= LastDistance + 1.f)
+	if (Dist2D <= SafeDistance - AcceptanceRadius)
 	{
 		NoProgressTime += DeltaSeconds;
 	}
@@ -216,7 +216,7 @@ void UBTTask_MoveAwayFromTarget::TickTask(UBehaviorTreeComponent& OwnerComp, uin
 
 	if (NoProgressTime >= MaxNoProgressTime)
 	{
-		FinishLatentTask(OwnerComp, EBTNodeResult::Succeeded);
+		FinishLatentTask(OwnerComp, EBTNodeResult::Failed);
 		return;
 	}
 
