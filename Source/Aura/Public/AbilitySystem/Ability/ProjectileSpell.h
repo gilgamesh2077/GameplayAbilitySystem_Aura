@@ -21,6 +21,8 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Projectile")
 	TSubclassOf<AAuraProjectile> ProjectileClass;
 	
+	
+	
 	UFUNCTION(BlueprintCallable , BlueprintNativeEvent)
 	void SpawnProjectile(FVector AimLocation ,const struct FGameplayTag SocketTag);
 };

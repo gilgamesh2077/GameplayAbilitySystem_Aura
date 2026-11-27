@@ -158,6 +158,10 @@ void AAuraCharacter::InitAbilityActorInfo()
 	AbilitySystemComponent->InitAbilityActorInfo(AuraPlayerState,this);// 这句保证了： ASC->GetOwnerActor() = AuraPlayerState ;ASC->GetAvatarActor() = AAuraCharacter
 	Cast<UAuraAbilitySystemComponent>(AbilitySystemComponent)->AbilitySystemInfoSet();//绑定客户端远程过程调用，即GE委托广播
 	
+	// 必须等 InitAbilityActorInfo + AbilitySystemInfoSet 之后再广播：
+	// 否则监听方拿到的 ASC 还没有 AvatarActor / OwnerActor（敌人侧本来就是这个顺序）
+	OnASCRegistered.Broadcast(AbilitySystemComponent);
+	
 	if (AAuraPlayerController* AuraPlayerController = Cast<AAuraPlayerController>(GetController()))
 	{
 		if (AAuraHUD* AuraHUD = Cast<AAuraHUD>(AuraPlayerController->GetHUD()))

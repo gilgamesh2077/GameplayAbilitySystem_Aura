@@ -53,7 +53,7 @@ void UAuraProjectileSpell::RequestTargetData()
 
 FString UAuraProjectileSpell::GetDescription(int32 Level)
 {
-	const int32 Damage = GetDamageByDamageType(Level,FAuraGameplayTags::Get().Damage_Fire);
+	const int32 ScaleDamage = Damage.GetValueAtLevel(Level);
 	const float ManaCost = GetManaCost(Level);
 	const float Cooldown = GetCooldown(Level);
 	
@@ -77,7 +77,7 @@ FString UAuraProjectileSpell::GetDescription(int32 Level)
 			//Values
 			Level,
 			-ManaCost,
-			Damage,
+			ScaleDamage,
 			Cooldown);
 	}
 	else
@@ -100,14 +100,14 @@ FString UAuraProjectileSpell::GetDescription(int32 Level)
 			Level,
 			-ManaCost,
 			FMath::Min(Level , NumProjectiles),
-			Damage,
+			ScaleDamage,
 			Cooldown);
 	}
 }
 
 FString UAuraProjectileSpell::GetNextLevelDescription(int32 Level)
 {
-	const int32 Damage = GetDamageByDamageType(Level+1,FAuraGameplayTags::Get().Damage_Fire);
+	const int32 ScaleDamage = Damage.GetValueAtLevel(Level+1);
 	const float NextLevelManaCost = GetManaCost(Level+1);
 	const float NextLevelCooldown = GetCooldown(Level+1);
 	
@@ -129,7 +129,7 @@ FString UAuraProjectileSpell::GetNextLevelDescription(int32 Level)
 		Level+1,
 		-NextLevelManaCost,
 		FMath::Min(Level+1 , NumProjectiles),
-		Damage,
+		ScaleDamage,
 		NextLevelCooldown);
 	
 	

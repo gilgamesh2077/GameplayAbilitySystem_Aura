@@ -9,6 +9,7 @@
 #include "AbilitySystem/Data/CharacterClassInfo.h"
 #include "AbilitySystem/AuraAbilitySystemLibrary.h"
 #include "Interaction/CombatInterface.h"
+#include "Aura/AuraLogChannels.h"
 
 
 struct AuraDamageStatics
@@ -94,8 +95,54 @@ UExecCalc_Damage::UExecCalc_Damage()
 	RelevantAttributesToCapture.Add(DamageStatics().PhysicalResistanceDef);
 }
 
+void UExecCalc_Damage::DetermineDebuff(const FGameplayEffectCustomExecutionParameters& ExecutionParams, const FGameplayEffectSpec& Spec, FAggregatorEvaluateParameters EvaluationParameters) const
+{
+	const FAuraGameplayTags& GameplayTags = FAuraGameplayTags::Get();
+	
+	for (TTuple<FGameplayTag,FGameplayTag> Pair : GameplayTags.DamageTypesToDebuffs)
+	{
+		FGameplayTag& DamageType = Pair.Key;
+		const FGameplayTag& DebuffType = Pair.Value;
+		const float TypeDamage = Spec.GetSetByCallerMagnitude(DamageType,false,-1.f);
+		if (TypeDamage > -.5f)
+		{
+			const float SourceDebuffChance = Spec.GetSetByCallerMagnitude(GameplayTags.Debuff_Chance,false,-1.f);
+            		
+			// 必须用 Find：TMap 的 const operator[] 内部是 FindChecked，
+			// 只加了 DamageTypesToDebuffs 却漏配 DamageTypesToResistances 时不是跳过而是直接 check 崩溃。
+			const FGameplayTag* ResistanceTag = GameplayTags.DamageTypesToResistances.Find(DamageType);
+			if (!ResistanceTag)
+			{
+				UE_LOG(LogAura, Warning, TEXT("[Debuff] DamageType %s has no resistance mapping"), *DamageType.ToString());
+				continue;
+			}
+			
+			const FGameplayEffectAttributeCaptureDefinition* ResistanceCaptureDef = GetTagsToCaptureDefs().Find(*ResistanceTag);
+			if (!ResistanceCaptureDef)
+			{
+				UE_LOG(LogAura, Warning, TEXT("[Debuff] Resistance tag %s has no capture definition"), *ResistanceTag->ToString());
+				continue;
+			}
+			
+			float TargetDebuffResistance = 0.f;
+			ExecutionParams.AttemptCalculateCapturedAttributeMagnitude(*ResistanceCaptureDef,EvaluationParameters,TargetDebuffResistance);
+			TargetDebuffResistance = FMath::Max<float>(TargetDebuffResistance,0.f);
+			const float EffectiveDebuffChance = SourceDebuffChance*(100.f - TargetDebuffResistance) / 100.f;
+			const bool bDebuff  = FMath::RandRange(1,100) <= EffectiveDebuffChance;
+			if (bDebuff)
+			{
+				FGameplayEffectContextHandle ContextHandle = Spec.GetContext();
+				
+				UAuraAbilitySystemLibrary::SetIsSuccessfulDebuff(ContextHandle,true);
+				UAuraAbilitySystemLibrary::SetDamageType(ContextHandle,DamageType);
+			}
+		}	
+		
+	}
+}
+
 void UExecCalc_Damage::Execute_Implementation(const FGameplayEffectCustomExecutionParameters& ExecutionParams,
-	FGameplayEffectCustomExecutionOutput& OutExecutionOutput) const
+                                              FGameplayEffectCustomExecutionOutput& OutExecutionOutput) const
 {
 	const UAbilitySystemComponent* SourceASC = ExecutionParams.GetSourceAbilitySystemComponent();
 	const UAbilitySystemComponent* TargetASC = ExecutionParams.GetTargetAbilitySystemComponent();
@@ -126,6 +173,10 @@ void UExecCalc_Damage::Execute_Implementation(const FGameplayEffectCustomExecuti
 	EvaluationParameters.SourceTags = SourceTags;
 	EvaluationParameters.TargetTags = TargetTags;
 	
+	// Debuff
+	DetermineDebuff(ExecutionParams, Spec, EvaluationParameters);
+	
+	
 	// Get Damage Set by Caller
 	
 	float Damage = 0.f;
@@ -138,7 +189,7 @@ void UExecCalc_Damage::Execute_Implementation(const FGameplayEffectCustomExecuti
 		checkf(GetTagsToCaptureDefs().Contains(ResistanceTag), TEXT("TagsToCaptureDefs doesn't contain Tag: [%s] in ExeCalc_Damage"),*ResistanceTag.ToString());
 		const FGameplayEffectAttributeCaptureDefinition CaptureDef = GetTagsToCaptureDefs()[ResistanceTag];
 		
-		float DamageTypeValue = Spec.GetSetByCallerMagnitude(Pair.Key ,false);
+		float DamageTypeValue = Spec.GetSetByCallerMagnitude(DamageTypeTag ,false);
 		
 		float Resistance = 0.f;
 		
@@ -162,7 +213,7 @@ void UExecCalc_Damage::Execute_Implementation(const FGameplayEffectCustomExecuti
 	ExecutionParams.AttemptCalculateCapturedAttributeMagnitude(DamageStatics().BlockChanceDef,EvaluationParameters,TargetBlockChance);
 	TargetBlockChance = FMath::Max<float>(TargetBlockChance,0.f);
 	
-	const bool bBlocked = FMath::RandRange(1,100) < TargetBlockChance;
+	const bool bBlocked = FMath::RandRange(1,100) <= TargetBlockChance;
 	
 	FGameplayEffectContextHandle EffectContextHandle = Spec.GetContext();
 	UAuraAbilitySystemLibrary::SetIsBlockedHit(EffectContextHandle,bBlocked);
@@ -212,7 +263,7 @@ void UExecCalc_Damage::Execute_Implementation(const FGameplayEffectCustomExecuti
 	float EffectiveCriticalHitChance = SourceCriticalHitChance - TargetCriticalHitResistance * CriticalHitResistanceCoefficient;
 	EffectiveCriticalHitChance = FMath::Max<float>(EffectiveCriticalHitChance,0.f);
 	
-	const bool bCriticalHit = FMath::RandRange(1,100) < EffectiveCriticalHitChance;
+	const bool bCriticalHit = FMath::RandRange(1,100) <= EffectiveCriticalHitChance;
 	
 	UAuraAbilitySystemLibrary::SetIsCriticalHit(EffectContextHandle,bCriticalHit);
 	

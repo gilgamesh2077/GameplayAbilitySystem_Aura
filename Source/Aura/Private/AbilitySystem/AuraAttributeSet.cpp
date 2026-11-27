@@ -4,12 +4,12 @@
 #include "AbilitySystem/AuraAttributeSet.h"
 
 #include "AbilitySystemBlueprintLibrary.h"
+#include "AuraAbilityTypes.h"
 #include "GameplayEffectExtension.h"
 #include "GameFramework/Character.h"
 #include "Net/UnrealNetwork.h"
 #include "AuraGameplayTags.h"
 #include "AbilitySystem/AuraAbilitySystemLibrary.h"
-#include "AbilitySystem/Data/LevelUpInfo.h"
 #include "Aura/AuraLogChannels.h"
 #include "Interaction/CombatInterface.h"
 #include "Interaction/PlayerInterface.h"
@@ -97,7 +97,7 @@ void UAuraAttributeSet::SetEffectProperties(const FGameplayEffectModCallbackData
 	//Source = causer of the effect ,Target = target of the effect (owner of this AS)
 	
 	const FGameplayEffectContextHandle EffectContextHandle = Data.EffectSpec.GetContext();
-	Props.EffectContext = EffectContextHandle;
+	Props.EffectContextHandle = EffectContextHandle;
 	UAbilitySystemComponent* SourceASC = EffectContextHandle.GetOriginalInstigatorAbilitySystemComponent();
 	Props.SourceAbilitySystemComponent = SourceASC;
 	
@@ -178,96 +178,163 @@ void UAuraAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallba
 	
 	if (Data.EvaluatedData.Attribute == GetHealthAttribute())
 	{
-		SetHealth(FMath::Clamp(GetHealth(),0.f,GetMaxHealth()));
+		SetHealth(FMath::Clamp(GetHealth(),-.1f,GetMaxHealth()));
 	}
 	if (Data.EvaluatedData.Attribute == GetManaAttribute())
 	{
-		SetMana(FMath::Clamp(GetMana(),0.f,GetMaxMana()));
+		SetMana(FMath::Clamp(GetMana(),-.1f,GetMaxMana()));
 	}
 	
 	if (Data.EvaluatedData.Attribute == GetIncomingDamageAttribute())
 	{
-		const float LocalIncomingDamage = GetIncomingDamage();
-		SetIncomingDamage(0.f);
-		if (LocalIncomingDamage > 0.f)
-		{
-			const float NewHealth = GetHealth() - LocalIncomingDamage;
-			SetHealth(FMath::Clamp(NewHealth,0.f,GetMaxHealth()));
-			
-			const bool bFatal = NewHealth <= 0.f;
-			
-			if (bFatal)
-			{
-				ICombatInterface* CombatInterface = Cast<ICombatInterface>(Props.TargetAvatarActor);
-				if (CombatInterface)
-				{
-					CombatInterface->Die();
-					SendXPEvent(Props);
-				}
-			}
-			else
-			{
-				FGameplayTagContainer TagContainer;
-				TagContainer.AddTag(FAuraGameplayTags::Get().Effects_HitReact);
-				const bool bActivated = Props.TargetAbilitySystemComponent->TryActivateAbilitiesByTag(TagContainer);
-				UE_LOG(LogAura, Warning, TEXT("[HitReact] TryActivate = %s"), bActivated ? TEXT("true") : TEXT("false"));
-				
-			}
-			
-			//show damage
-			if (Props.SourceCharacter != Props.TargetCharacter)
-			{
-				if (AAuraPlayerController* PC = Cast<AAuraPlayerController>(Props.SourceController))
-				{
-					const bool bBlock = UAuraAbilitySystemLibrary::IsBlockedHit(Props.EffectContext);
-					const bool bCriticalHit = UAuraAbilitySystemLibrary::IsCriticalHit(Props.EffectContext);
-					PC->ShowDamageNumber(LocalIncomingDamage,Props.TargetCharacter ,bBlock,bCriticalHit);
-					return;
-				}
-				if (AAuraPlayerController* PC = Cast<AAuraPlayerController>(Props.TargetController))
-				{
-					const bool bBlock = UAuraAbilitySystemLibrary::IsBlockedHit(Props.EffectContext);
-					const bool bCriticalHit = UAuraAbilitySystemLibrary::IsCriticalHit(Props.EffectContext);
-					PC->ShowDamageNumber(LocalIncomingDamage,Props.TargetCharacter ,bBlock,bCriticalHit);
-				}
-			}
-		}
+		HandleIncomingDamage(Props);
 	}
 	
 	if (Data.EvaluatedData.Attribute == GetIncomingXPAttribute())
 	{
-		const float LocalIncomingXP = GetIncomingXP();
-		SetIncomingXP(0.f);
-		
-		if (Props.SourceCharacter->Implements<UPlayerInterface>() && Props.SourceCharacter->Implements<UCombatInterface>())
+		HandleIncomingXP(Props);
+	}
+}
+
+void UAuraAttributeSet::HandleIncomingDamage(const FEffectProperties& Props)
+{
+	const float LocalIncomingDamage = GetIncomingDamage();
+	SetIncomingDamage(0.f);
+	
+	if (Props.TargetCharacter && Props.TargetCharacter->Implements<UCombatInterface>() && ICombatInterface::Execute_IsDead(Props.TargetCharacter)) return;
+	
+	if (LocalIncomingDamage > 0.f)
+	{
+		const float NewHealth = GetHealth() - LocalIncomingDamage;
+		SetHealth(FMath::Clamp(NewHealth,0.f,GetMaxHealth()));
+			
+		const bool bFatal = NewHealth <= 0.f;
+			
+		if (bFatal)
 		{
-			const int32 CurrentLevel = ICombatInterface::Execute_GetAuraCharacterLevel(Props.SourceCharacter);
-			const int32 CurrentXP = IPlayerInterface::Execute_GetXP(Props.SourceCharacter);
-			IPlayerInterface::Execute_AddToXP(Props.SourceCharacter,LocalIncomingXP);
-			const int32 NewLevel = IPlayerInterface::Execute_FindLevelForXP(Props.SourceCharacter,CurrentXP + LocalIncomingXP);
-			const int32 NumLevelUps = NewLevel - CurrentLevel;
-			int32 AttributePointsReward = 0;
-			int32 SpellPointsReward = 0;
-			for (int32 i = 0; i<NumLevelUps ;++i)
+			ICombatInterface* CombatInterface = Cast<ICombatInterface>(Props.TargetAvatarActor);
+			if (CombatInterface)
 			{
-				 AttributePointsReward+= IPlayerInterface::Execute_GetAttributePointsReward(Props.SourceCharacter,CurrentLevel+i);
-				 SpellPointsReward+= IPlayerInterface::Execute_GetSpellPointsReward(Props.SourceCharacter,CurrentLevel+i);
+				CombatInterface->Die();
+				SendXPEvent(Props);
 			}
+		}
+		else
+		{
+			FGameplayTagContainer TagContainer;
+			TagContainer.AddTag(FAuraGameplayTags::Get().Effects_HitReact);
+			const bool bActivated = Props.TargetAbilitySystemComponent->TryActivateAbilitiesByTag(TagContainer);
+			UE_LOG(LogAura, Warning, TEXT("[HitReact] TryActivate = %s"), bActivated ? TEXT("true") : TEXT("false"));
 			
-			if (NumLevelUps > 0)
-			{
-				IPlayerInterface::Execute_AddToPlayerLevel(Props.SourceCharacter,NumLevelUps);
-				IPlayerInterface::Execute_AddToAttributePoints(Props.SourceCharacter,AttributePointsReward);
-				IPlayerInterface::Execute_AddToSpellPoints(Props.SourceCharacter,SpellPointsReward);
-				
-				bTopOffHealth = true;
-				bTopOffMana = true;
-				IPlayerInterface::Execute_LevelUp(Props.SourceCharacter);
-			}
-			
+			if (UAuraAbilitySystemLibrary::IsSuccessfulDebuff(Props.EffectContextHandle))
+				HandleDebuff(Props);
 		}
 		
+		//show damage
+		if (Props.SourceCharacter != Props.TargetCharacter)
+		{
+			if (AAuraPlayerController* PC = Cast<AAuraPlayerController>(Props.SourceController))
+			{
+				const bool bBlock = UAuraAbilitySystemLibrary::IsBlockedHit(Props.EffectContextHandle);
+				const bool bCriticalHit = UAuraAbilitySystemLibrary::IsCriticalHit(Props.EffectContextHandle);
+				PC->ShowDamageNumber(LocalIncomingDamage,Props.TargetCharacter ,bBlock,bCriticalHit);
+			}
+			if (AAuraPlayerController* PC = Cast<AAuraPlayerController>(Props.TargetController))
+			{
+				const bool bBlock = UAuraAbilitySystemLibrary::IsBlockedHit(Props.EffectContextHandle);
+				const bool bCriticalHit = UAuraAbilitySystemLibrary::IsCriticalHit(Props.EffectContextHandle);
+				PC->ShowDamageNumber(LocalIncomingDamage,Props.TargetCharacter ,bBlock,bCriticalHit);
+			}
+		}
 	}
+}
+
+void UAuraAttributeSet::HandleIncomingXP(const FEffectProperties& Props)
+{
+	const float LocalIncomingXP = GetIncomingXP();
+	SetIncomingXP(0.f);
+		
+	if (Props.SourceCharacter && Props.SourceCharacter->Implements<UPlayerInterface>() && Props.SourceCharacter->Implements<UCombatInterface>())
+	{
+		const int32 CurrentLevel = ICombatInterface::Execute_GetAuraCharacterLevel(Props.SourceCharacter);
+		const int32 CurrentXP = IPlayerInterface::Execute_GetXP(Props.SourceCharacter);
+		IPlayerInterface::Execute_AddToXP(Props.SourceCharacter,LocalIncomingXP);
+		const int32 NewLevel = IPlayerInterface::Execute_FindLevelForXP(Props.SourceCharacter,CurrentXP + LocalIncomingXP);
+		const int32 NumLevelUps = NewLevel - CurrentLevel;
+		int32 AttributePointsReward = 0;
+		int32 SpellPointsReward = 0;
+		for (int32 i = 0; i<NumLevelUps ;++i)
+		{
+			AttributePointsReward+= IPlayerInterface::Execute_GetAttributePointsReward(Props.SourceCharacter,CurrentLevel+i);
+			SpellPointsReward+= IPlayerInterface::Execute_GetSpellPointsReward(Props.SourceCharacter,CurrentLevel+i);
+		}
+			
+		if (NumLevelUps > 0)
+		{
+			IPlayerInterface::Execute_AddToPlayerLevel(Props.SourceCharacter,NumLevelUps);
+			IPlayerInterface::Execute_AddToAttributePoints(Props.SourceCharacter,AttributePointsReward);
+			IPlayerInterface::Execute_AddToSpellPoints(Props.SourceCharacter,SpellPointsReward);
+				
+			bTopOffHealth = true;
+			bTopOffMana = true;
+			IPlayerInterface::Execute_LevelUp(Props.SourceCharacter);
+		}
+			
+	}
+}
+
+void UAuraAttributeSet::HandleDebuff(const FEffectProperties& Props)
+{
+	const FAuraGameplayTags& GameplayTags = FAuraGameplayTags::Get();
+	if (!Props.SourceAbilitySystemComponent || !Props.TargetAbilitySystemComponent)
+	{
+		return;
+	}
+	
+	// Debuff 参数是 ExecCalc 写在“伤害 GE 的上下文”里的，必须从 Props 读；
+	// 下面新建的 EffectContext 只服务于 debuff GE 自己（挂 SourceObject + 携带 DamageType）。
+	const FGameplayTag DamageType = UAuraAbilitySystemLibrary::GetDamageType(Props.EffectContextHandle);
+	const FGameplayTag* DebuffTag = GameplayTags.DamageTypesToDebuffs.Find(DamageType);
+	if (!DebuffTag)
+	{
+		UE_LOG(LogAura, Warning, TEXT("[Debuff] DamageType %s has no debuff tag mapped"), *DamageType.ToString());
+		return;
+	}
+	
+	// Debuff 本体必须是 GE 资产：动态 GE 的 Def 过不了网，
+	// 客户端会收到 "no UGameplayEffect def" 并把整条 ActiveGE 丢掉（owner 端连 tag 都拿不到）。
+	const TSubclassOf<UGameplayEffect> DebuffEffectClass = UAuraAbilitySystemLibrary::GetDebuffEffectClass(this, *DebuffTag);
+	if (!DebuffEffectClass)
+	{
+		UE_LOG(LogAura, Warning, TEXT("[Debuff] %s has no GE asset configured on GameMode"), *DebuffTag->ToString());
+		return;
+	}
+	
+	FGameplayEffectContextHandle EffectContext = Props.SourceAbilitySystemComponent->MakeEffectContext();
+	EffectContext.AddSourceObject(Props.SourceAvatarActor);
+	
+	const FGameplayEffectSpecHandle SpecHandle = Props.SourceAbilitySystemComponent->MakeOutgoingSpec(DebuffEffectClass, 1.f, EffectContext);
+	if (!SpecHandle.IsValid() || !SpecHandle.Data.IsValid())
+	{
+		return;
+	}
+	
+	FGameplayEffectSpec* Spec = SpecHandle.Data.Get();
+	
+	// 数值、作用属性、Op、持续时间、周期全部由 GE 资产决定，技能侧只提供触发概率。
+	
+	// tag 由 C++ 动态授予：客户端（owner）也能拿到 tag 驱动特效，不依赖资产里有没有配 GrantedTags
+	Spec->DynamicGrantedTags.AddTag(*DebuffTag);
+	
+	// AssetTag 保留：用于 EffectAssetTags 广播、RemoveActiveEffectsWithTags 等按资产标签的查询
+	Spec->AddDynamicAssetTag(*DebuffTag);
+	
+	if (FAuraGameplayEffectContext* AuraContext = static_cast<FAuraGameplayEffectContext*>(Spec->GetContext().Get()))
+	{
+		AuraContext->SetDamageType(DamageType);
+	}
+	
+	Props.TargetAbilitySystemComponent->ApplyGameplayEffectSpecToSelf(*Spec);
 }
 
 void UAuraAttributeSet::PostAttributeChange(const FGameplayAttribute& Attribute, float OldValue, float NewValue)
@@ -386,6 +453,7 @@ void UAuraAttributeSet::OnRep_PhysicalResistance(const FGameplayAttributeData& O
 {
 	GAMEPLAYATTRIBUTE_REPNOTIFY(UAuraAttributeSet , PhysicalResistance , OldPhysicalResistance);
 }
+
 
 
 

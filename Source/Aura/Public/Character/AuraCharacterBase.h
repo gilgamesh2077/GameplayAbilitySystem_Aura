@@ -9,6 +9,7 @@
 #include "AbilitySystem/Data/CharacterClassInfo.h"
 #include "AuraCharacterBase.generated.h"
 
+class UDebuffNiagaraComponent;
 class UNiagaraSystem;
 class UGameplayAbility;
 class UAbilitySystemComponent;
@@ -38,7 +39,14 @@ public:
 	
 	virtual void UpdateFacingRotationFromLocation_Implementation(const FVector& Location) override;
 	
+	virtual FOnASCRegistered& GetOnASCRegisteredDelegate() override;
 	
+	virtual FOnDeath& GetOnDeathDelegate() override;
+	
+	FOnASCRegistered OnASCRegistered;
+	
+	UPROPERTY(BlueprintAssignable)
+	FOnDeath OnDeath;
 	
 	UFUNCTION(NetMulticast, Reliable)
 	virtual void MulticastHandleDeath();
@@ -168,6 +176,8 @@ private:
 	
 	// Minions
 	int32 MinionsCount = 0;
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UDebuffNiagaraComponent> BurnDebuffComponent;
 	
 	
 };

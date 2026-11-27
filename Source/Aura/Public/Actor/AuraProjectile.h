@@ -3,9 +3,10 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameplayEffectTypes.h"
+#include "AuraAbilityTypes.h"
 #include "GameFramework/Actor.h"
 #include "AuraProjectile.generated.h"
+
 class UNiagaraSystem;
 class USphereComponent;
 class UProjectileMovementComponent;
@@ -19,13 +20,16 @@ public:
 	// Sets default values for this actor's properties
 	AAuraProjectile();
 	
+	virtual void Destroyed() override;
+	
+	/** bHit 是 UPROPERTY(Replicated)，没有这个注册就永远不会复制 */
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UProjectileMovementComponent> ProjectileMovement;
 	
-	virtual void Destroyed() override;
-	
 	UPROPERTY(BlueprintReadWrite ,meta = (ExposeOnSpawn = true))
-	FGameplayEffectSpecHandle DamageEffectSpecHandle;
+	FDamageEffectParams DamageEffectParams;
 	
 protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Projectile")
@@ -33,6 +37,7 @@ protected:
 
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
+	void OnHit();
 	UFUNCTION()
 	void OnSphereOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp,int32 OtherBodyIndex,bool bFromSweep,const FHitResult& SweepResult);
 	
@@ -54,5 +59,6 @@ private:
 	UPROPERTY()
 	TObjectPtr<UAudioComponent> LoopingSoundComponent;
 	
+	UPROPERTY(Replicated)
 	bool bHit = false;
 };

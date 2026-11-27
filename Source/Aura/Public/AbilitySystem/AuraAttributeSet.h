@@ -1,4 +1,4 @@
-﻿// See you in the battle
+// See you in the battle
 
 #pragma once
 
@@ -33,7 +33,7 @@ struct FEffectProperties
 	TargetAvatarActor(AvatarActor) ,
 	TargetController(Controller), 
 	TargetCharacter(Character),
-	EffectContext(EffectContext) {}
+	EffectContextHandle(EffectContext) {}
 	
 	UPROPERTY()
 	UAbilitySystemComponent* SourceAbilitySystemComponent = nullptr;
@@ -53,7 +53,7 @@ struct FEffectProperties
 	UPROPERTY()
 	ACharacter*  TargetCharacter = nullptr;
 	
-	FGameplayEffectContextHandle EffectContext;
+	FGameplayEffectContextHandle EffectContextHandle;
 };
 
 // TStaticFuncPtr is generic to any signaeture chosen
@@ -250,6 +250,11 @@ public:
 	void OnRep_PhysicalResistance(const FGameplayAttributeData& OldPhysicalResistance) const;
 	
 private:
+	
+	void HandleIncomingDamage(const FEffectProperties& Props);
+	void HandleIncomingXP(const FEffectProperties& Props);
+	void HandleDebuff(const FEffectProperties& Props);
+	
 	void SetEffectProperties(const FGameplayEffectModCallbackData& Data, FEffectProperties& Props) const ;
 	void SendXPEvent(const FEffectProperties& Props);
 	

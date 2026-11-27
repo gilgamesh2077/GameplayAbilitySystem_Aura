@@ -27,7 +27,10 @@ protected:
 	
 	virtual void InitializeDefaultAttributes() const override;
 	
+	
 public:
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	
 	virtual void BeginPlay() override;	
 	
 	virtual void Tick(float DeltaSeconds) override;
@@ -74,7 +77,7 @@ public:
 	UPROPERTY(EditAnywhere,BlueprintReadOnly ,Category = "Combat")
 	float LifeSpan = 5.f;
 	
-	UPROPERTY(BlueprintReadOnly ,Category = "Combat")
+	UPROPERTY(Replicated,BlueprintReadOnly ,Category = "Combat")
 	TObjectPtr<AActor> CombatTarget;
 protected:
 	
