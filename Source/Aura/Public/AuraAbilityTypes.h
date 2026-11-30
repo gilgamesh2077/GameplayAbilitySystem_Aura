@@ -35,6 +35,28 @@ struct FDamageEffectParams
 	
 	UPROPERTY()
 	float DebuffChance = 0.f;
+	
+	UPROPERTY()
+	float Character_DeathImpulseMagnitude = 0.f;
+	
+	UPROPERTY()
+	float Weapon_DeathImpulseMagnitude = 0.f;
+	
+	UPROPERTY()
+	FVector Character_DeathImpulse = FVector::ZeroVector;
+	
+	UPROPERTY()
+	FVector Weapon_DeathImpulse = FVector::ZeroVector;
+	
+	UPROPERTY()
+	float KnockbackMagnitude = 60.f;
+	
+	UPROPERTY()
+	float KnockbackChance = 60.f;
+	
+	UPROPERTY()
+	FVector KnockbackImpulse = FVector::ZeroVector;
+	
 };
 
 
@@ -48,12 +70,20 @@ public:
 	bool IsCriticalHit()const { return bIsCriticalHit; }
 	bool IsBlockedHit()const { return bIsBlockedHit; }
 	bool IsSuccessfulDebuff()const { return bIsSuccessfulDebuff; }
-	
+	bool IsKnockback()const { return bKnockback; }
 	FGameplayTag GetDamageType()const { return DamageType.IsValid() ? *DamageType : FGameplayTag::EmptyTag; }
+	FVector GetCharacter_DeathImpulse() const {return Character_DeathImpulse;}
+	FVector GetWeapon_DeathImpulse() const {return Weapon_DeathImpulse;}
+	FVector GetKnockbackImpulse() const {return KnockbackImpulse;}
+
+	
 	
 	void SetIsCriticalHit(bool b) { bIsCriticalHit = b; }
 	void SetIsBlockedHit(bool b) { bIsBlockedHit = b; }
 	void SetIsSuccessfulDebuff(bool b) { bIsSuccessfulDebuff = b; }
+	void SetIsKnockback(bool b) { bKnockback = b; }
+	void SetCharacter_DeathImpulse(const FVector& InImpulse) { Character_DeathImpulse = InImpulse;}
+	void SetWeapon_DeathImpulse(const FVector& InImpulse) { Weapon_DeathImpulse = InImpulse;}
 	void SetDamageType(const FGameplayTag& InDamageType)
 	{
 		if (!DamageType.IsValid())
@@ -62,6 +92,8 @@ public:
 		}
 		*DamageType = InDamageType;
 	}
+	
+	void SetKnockbackImpulse(const FVector& InImpulse) { KnockbackImpulse = InImpulse;}
 	
 	virtual UScriptStruct* GetScriptStruct() const override
 	{
@@ -90,6 +122,12 @@ public:
 protected:
 	
 	UPROPERTY()
+	FVector KnockbackImpulse = FVector::ZeroVector;
+	
+	UPROPERTY()
+	bool bKnockback = false;
+	
+	UPROPERTY()
 	bool bIsBlockedHit = false;
 	
 	UPROPERTY()
@@ -99,6 +137,12 @@ protected:
 	bool bIsSuccessfulDebuff = false;
 	
 	TSharedPtr<FGameplayTag> DamageType;
+	
+	UPROPERTY()
+	FVector Character_DeathImpulse = FVector::ZeroVector;
+	
+	UPROPERTY()
+	FVector Weapon_DeathImpulse = FVector::ZeroVector;
 };
 
 template<>

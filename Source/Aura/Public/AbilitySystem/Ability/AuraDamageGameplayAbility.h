@@ -35,4 +35,16 @@ public:
 	
 	UPROPERTY(EditDefaultsOnly, Category = "Damage")
 	float DebuffChance = 20.f;
+	
+	UPROPERTY(EditDefaultsOnly , Category = "Damage")
+	float Character_DeathImpulseMagnitude = 60.f;
+	
+	UPROPERTY(EditDefaultsOnly , Category = "Damage")
+	float Weapon_DeathImpulseMagnitude = 60.f;
+	
+	UPROPERTY(EditDefaultsOnly , Category = "Knockback")
+	float KnockbackMagnitude = 60.f;
+	
+	UPROPERTY(EditDefaultsOnly , Category = "Knockback")
+	float KnockbackChance = 60.f;
 };

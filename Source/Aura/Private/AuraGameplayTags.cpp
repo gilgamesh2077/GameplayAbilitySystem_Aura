@@ -67,6 +67,9 @@ void FAuraGameplayTags::InitializeNativeGameplayTags()
 	
 	GameplayTags.Debuff_Chance = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Debuff.Chance"),FString("Debuff Chance"));
 	
+	// Knockback
+	GameplayTags.Knockback_Chance = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Knockback.Chance"),FString("Knockback Chance"));
+	
 	/*
 	 * 
 	 * Meta

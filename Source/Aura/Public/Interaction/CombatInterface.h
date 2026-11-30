@@ -75,7 +75,7 @@ public:
 	UFUNCTION(BlueprintNativeEvent , BlueprintCallable)
 	void SetHitReacting(bool bInHitReacting);
 	
-	virtual void Die() = 0;
+	virtual void Die(const FVector& Character_DeathImpulse , const FVector& Weapon_DeathImpulse) = 0;
 	
 	UFUNCTION(BlueprintNativeEvent , BlueprintCallable)
 	bool IsDead() const;

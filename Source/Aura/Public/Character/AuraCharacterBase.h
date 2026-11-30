@@ -49,7 +49,7 @@ public:
 	FOnDeath OnDeath;
 	
 	UFUNCTION(NetMulticast, Reliable)
-	virtual void MulticastHandleDeath();
+	virtual void MulticastHandleDeath(const FVector& Character_DeathImpulse , const FVector& Weapon_DeathImpulse);
 	
 	UPROPERTY()
 	TWeakObjectPtr<AAuraCharacterBase> Master;
@@ -74,7 +74,7 @@ public:
 	
 	virtual TArray<FTaggedMontage> GetTaggedMontages_Implementation() const override;
     	
-	virtual void Die() override;
+	virtual void Die(const FVector& Character_DeathImpulse , const FVector& Weapon_DeathImpulse) override;
 	
 	virtual UNiagaraSystem* GetBloodEffect_Implementation() override;
 

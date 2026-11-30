@@ -203,6 +203,7 @@ void UAuraAttributeSet::HandleIncomingDamage(const FEffectProperties& Props)
 	
 	if (Props.TargetCharacter && Props.TargetCharacter->Implements<UCombatInterface>() && ICombatInterface::Execute_IsDead(Props.TargetCharacter)) return;
 	
+	
 	if (LocalIncomingDamage > 0.f)
 	{
 		const float NewHealth = GetHealth() - LocalIncomingDamage;
@@ -210,14 +211,37 @@ void UAuraAttributeSet::HandleIncomingDamage(const FEffectProperties& Props)
 			
 		const bool bFatal = NewHealth <= 0.f;
 			
+		//show damage
+		if (Props.SourceCharacter != Props.TargetCharacter)
+		{
+			if (AAuraPlayerController* PC = Cast<AAuraPlayerController>(Props.SourceController))
+			{
+				const bool bBlock = UAuraAbilitySystemLibrary::IsBlockedHit(Props.EffectContextHandle);
+				const bool bCriticalHit = UAuraAbilitySystemLibrary::IsCriticalHit(Props.EffectContextHandle);
+				const bool bDebuff = UAuraAbilitySystemLibrary::IsSuccessfulDebuff(Props.EffectContextHandle);
+				const FGameplayTag& DamageType = UAuraAbilitySystemLibrary::GetDamageType(Props.EffectContextHandle);
+				PC->ShowDamageNumber(LocalIncomingDamage,Props.TargetCharacter ,bBlock,bCriticalHit,bDebuff,DamageType);
+			}
+			if (AAuraPlayerController* PC = Cast<AAuraPlayerController>(Props.TargetController))
+			{
+				const bool bBlock = UAuraAbilitySystemLibrary::IsBlockedHit(Props.EffectContextHandle);
+				const bool bCriticalHit = UAuraAbilitySystemLibrary::IsCriticalHit(Props.EffectContextHandle);
+				const bool bDebuff = UAuraAbilitySystemLibrary::IsSuccessfulDebuff(Props.EffectContextHandle);
+				const FGameplayTag& DamageType = UAuraAbilitySystemLibrary::GetDamageType(Props.EffectContextHandle);
+				PC->ShowDamageNumber(LocalIncomingDamage,Props.TargetCharacter ,bBlock,bCriticalHit,bDebuff,DamageType);
+			}
+		}
+		
 		if (bFatal)
 		{
 			ICombatInterface* CombatInterface = Cast<ICombatInterface>(Props.TargetAvatarActor);
 			if (CombatInterface)
 			{
-				CombatInterface->Die();
-				SendXPEvent(Props);
+				CombatInterface->Die(UAuraAbilitySystemLibrary::GetCharacter_DeathImpulse(Props.EffectContextHandle),
+					UAuraAbilitySystemLibrary::GetWeapon_DeathImpulse(Props.EffectContextHandle));
+				
 			}
+			SendXPEvent(Props);
 		}
 		else
 		{
@@ -228,23 +252,8 @@ void UAuraAttributeSet::HandleIncomingDamage(const FEffectProperties& Props)
 			
 			if (UAuraAbilitySystemLibrary::IsSuccessfulDebuff(Props.EffectContextHandle))
 				HandleDebuff(Props);
-		}
-		
-		//show damage
-		if (Props.SourceCharacter != Props.TargetCharacter)
-		{
-			if (AAuraPlayerController* PC = Cast<AAuraPlayerController>(Props.SourceController))
-			{
-				const bool bBlock = UAuraAbilitySystemLibrary::IsBlockedHit(Props.EffectContextHandle);
-				const bool bCriticalHit = UAuraAbilitySystemLibrary::IsCriticalHit(Props.EffectContextHandle);
-				PC->ShowDamageNumber(LocalIncomingDamage,Props.TargetCharacter ,bBlock,bCriticalHit);
-			}
-			if (AAuraPlayerController* PC = Cast<AAuraPlayerController>(Props.TargetController))
-			{
-				const bool bBlock = UAuraAbilitySystemLibrary::IsBlockedHit(Props.EffectContextHandle);
-				const bool bCriticalHit = UAuraAbilitySystemLibrary::IsCriticalHit(Props.EffectContextHandle);
-				PC->ShowDamageNumber(LocalIncomingDamage,Props.TargetCharacter ,bBlock,bCriticalHit);
-			}
+			if (UAuraAbilitySystemLibrary::IsKnockback(Props.EffectContextHandle))
+				HandleKnockback(Props);
 		}
 	}
 }
@@ -335,6 +344,12 @@ void UAuraAttributeSet::HandleDebuff(const FEffectProperties& Props)
 	}
 	
 	Props.TargetAbilitySystemComponent->ApplyGameplayEffectSpecToSelf(*Spec);
+}
+
+void UAuraAttributeSet::HandleKnockback(const FEffectProperties& Props)
+{
+	const FVector KnockbackImpulse = UAuraAbilitySystemLibrary::GetKnockbackImpulse(Props.EffectContextHandle);
+	Props.TargetCharacter->LaunchCharacter(KnockbackImpulse,true,true);
 }
 
 void UAuraAttributeSet::PostAttributeChange(const FGameplayAttribute& Attribute, float OldValue, float NewValue)

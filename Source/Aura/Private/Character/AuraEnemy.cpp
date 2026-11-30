@@ -183,6 +183,7 @@ void AAuraEnemy::SetHitReacting_Implementation(bool bInHitReacting)
 	
 	if (AuraAIController && AuraAIController->GetBlackboardComponent())
 	{
+		if (bHitReacting) AuraAIController->StopMovement();          // 结束 MoveTo
 		AuraAIController->GetBlackboardComponent()->SetValueAsBool(FName("HitReacting"),bHitReacting);
 	}
 }
@@ -193,7 +194,7 @@ bool AAuraEnemy::IsPlayer_Implementation() const
 }
 
 
-void AAuraEnemy::Die()
+void AAuraEnemy::Die(const FVector& Character_DeathImpulse , const FVector& Weapon_DeathImpulse)
 {
 	SetLifeSpan(LifeSpan);
 	
@@ -202,7 +203,7 @@ void AAuraEnemy::Die()
 	SetHitReacting_Implementation(false);
 	
 	if (AuraAIController) AuraAIController->GetBlackboardComponent()->SetValueAsBool(FName("Dead"), true);
-	Super::Die();
+	Super::Die(Character_DeathImpulse,Weapon_DeathImpulse);
 }
 
 void AAuraEnemy::Tick(float DeltaSeconds)

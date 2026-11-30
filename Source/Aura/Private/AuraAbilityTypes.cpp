@@ -24,22 +24,33 @@ bool FAuraGameplayEffectContext::NetSerialize(FArchive& Ar, class UPackageMap* M
 		{
 			RepBits |= 1 << 3;
 		}
+		if (!Character_DeathImpulse.IsZero())
+		{
+			RepBits |= 1 << 4;
+		}
+		if (!Weapon_DeathImpulse.IsZero())
+		{
+			RepBits |= 1 << 5;
+		}
+		if (bKnockback)
+		{
+			RepBits |= 1 << 6;
+		}
 	}
 
 	// Super writes its own RepBits + payload first (Instigator, EffectCauser, SourceObject,
 	// Actors, HitResult, WorldOrigin). Our data must follow it in the exact same order on
 	// both ends - never write a payload before the bits that describe it.
 	Super::NetSerialize(Ar, Map, bOutSuccess);
-
-	// 4 flags are used (bits 0..3). SerializeBits() only writes/reads the low N bits, so this
-	// must be 4 - with 3 the DamageType flag is silently truncated to 0 on both sides.
-	Ar.SerializeBits(&RepBits, 4);
+	
+	Ar.SerializeBits(&RepBits, 7);
 
 	// Pure flag fields: they carry no extra bytes, so deriving them from RepBits on load is
 	// enough. These do NOT need to be written again.
 	bIsBlockedHit = (RepBits & (1 << 0)) != 0;
 	bIsCriticalHit = (RepBits & (1 << 1)) != 0;
 	bIsSuccessfulDebuff = (RepBits & (1 << 2)) != 0;
+	bKnockback = (RepBits & (1 << 6)) != 0;
 
 	// Fields with a payload: the SAME bit test must gate the read and the write, and both
 	// ends must execute them in the same order, otherwise the archive stream desyncs.
@@ -55,6 +66,20 @@ bool FAuraGameplayEffectContext::NetSerialize(FArchive& Ar, class UPackageMap* M
 		// For network-only archives DamageType->NetSerialize(Ar, Map, bOutSuccess) is tighter
 		// (packed tag index), but it requires a valid Map and cannot be used for save archives.
 		Ar << *DamageType;
+	}
+	
+	if (RepBits & (1 << 4))
+	{
+		Character_DeathImpulse.NetSerialize(Ar,Map,bOutSuccess);
+	}
+	if (RepBits & (1 << 5))
+	{
+		Weapon_DeathImpulse.NetSerialize(Ar,Map,bOutSuccess);
+	}
+	
+	if (RepBits & (1 << 6))
+	{
+		KnockbackImpulse.NetSerialize(Ar,Map,bOutSuccess);
 	}
 
 	bOutSuccess = true;

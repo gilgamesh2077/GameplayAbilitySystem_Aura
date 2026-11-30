@@ -69,6 +69,8 @@ public:
 	FGameplayTag Debuff_ShatteredArmor;
 	
 	FGameplayTag Debuff_Chance;
+	//Knockback
+	FGameplayTag Knockback_Chance;
 	
 	//Abilities
 	FGameplayTag Abilities_Attack;

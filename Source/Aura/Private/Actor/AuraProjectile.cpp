@@ -86,6 +86,16 @@ void AAuraProjectile::OnSphereOverlap(UPrimitiveComponent* OverlappedComponent, 
 		
 		if (UAbilitySystemComponent* TargetASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(OtherActor))
 		{
+			// 方向 × 标量：Character_DeathImpulse 是 FVector，不能拿它当倍数用。
+			// FVector * FVector 在 UE 里是逐分量相乘（且此时向量还是 ZeroVector），
+			// 结果恒为 0，AddImpulse 自然看不到效果。
+			FVector Forward = GetActorForwardVector();
+			Forward.Z = .5f;
+			DamageEffectParams.Character_DeathImpulse = Forward * DamageEffectParams.Character_DeathImpulseMagnitude;
+			DamageEffectParams.Weapon_DeathImpulse = Forward * DamageEffectParams.Weapon_DeathImpulseMagnitude;
+			
+			DamageEffectParams.KnockbackImpulse = Forward * DamageEffectParams.KnockbackMagnitude;
+			
 			DamageEffectParams.TargetAbilitySystemComponent = TargetASC;
 			UAuraAbilitySystemLibrary::ApplyDamageEffect(DamageEffectParams);
 		}

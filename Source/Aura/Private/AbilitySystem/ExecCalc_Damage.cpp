@@ -141,6 +141,18 @@ void UExecCalc_Damage::DetermineDebuff(const FGameplayEffectCustomExecutionParam
 	}
 }
 
+void UExecCalc_Damage::DetermineKnockback(const FGameplayEffectSpec& Spec) const
+{
+	const FAuraGameplayTags& GameplayTags = FAuraGameplayTags::Get();
+	const float SourceKnockbackChance = Spec.GetSetByCallerMagnitude(GameplayTags.Knockback_Chance,false,-1.f);
+	if (const bool bKnockback = FMath::RandRange(1,100) <= SourceKnockbackChance)
+	{
+		FGameplayEffectContextHandle ContextHandle = Spec.GetContext();
+		UAuraAbilitySystemLibrary::SetIsKnockback(ContextHandle,true);
+	}
+}
+
+
 void UExecCalc_Damage::Execute_Implementation(const FGameplayEffectCustomExecutionParameters& ExecutionParams,
                                               FGameplayEffectCustomExecutionOutput& OutExecutionOutput) const
 {
@@ -172,6 +184,9 @@ void UExecCalc_Damage::Execute_Implementation(const FGameplayEffectCustomExecuti
 	FAggregatorEvaluateParameters EvaluationParameters;
 	EvaluationParameters.SourceTags = SourceTags;
 	EvaluationParameters.TargetTags = TargetTags;
+	
+	// Knockback
+	DetermineKnockback(Spec);
 	
 	// Debuff
 	DetermineDebuff(ExecutionParams, Spec, EvaluationParameters);

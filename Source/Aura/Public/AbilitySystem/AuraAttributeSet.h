@@ -254,6 +254,7 @@ private:
 	void HandleIncomingDamage(const FEffectProperties& Props);
 	void HandleIncomingXP(const FEffectProperties& Props);
 	void HandleDebuff(const FEffectProperties& Props);
+	void HandleKnockback(const FEffectProperties& Props);
 	
 	void SetEffectProperties(const FGameplayEffectModCallbackData& Data, FEffectProperties& Props) const ;
 	void SendXPEvent(const FEffectProperties& Props);

@@ -2,7 +2,6 @@
 
 
 #include "AbilitySystem/Ability/AuraDamageGameplayAbility.h"
-
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystem/AuraAbilitySystemLibrary.h"
@@ -10,7 +9,12 @@
 
 void UAuraDamageGameplayAbility::CauseDamage(AActor* TargetActor)
 {
-	UAuraAbilitySystemLibrary::ApplyDamageEffect(MakeDamageEffectParamsFromClassDefaults(TargetActor));
+	FDamageEffectParams Params = MakeDamageEffectParamsFromClassDefaults(TargetActor);
+	FVector Forward = GetAvatarActorFromActorInfo()->GetActorForwardVector();
+	Forward.Z = .5f;
+	Params.KnockbackImpulse = Forward*Params.KnockbackMagnitude;
+	UAuraAbilitySystemLibrary::ApplyDamageEffect(Params);
+	
 }
 
 FDamageEffectParams UAuraDamageGameplayAbility::MakeDamageEffectParamsFromClassDefaults(AActor* TargetActor) const 
@@ -24,6 +28,10 @@ FDamageEffectParams UAuraDamageGameplayAbility::MakeDamageEffectParamsFromClassD
 	Params.AbilityLevel = GetAbilityLevel();
 	Params.DamageType = DamageType;
 	Params.DebuffChance = DebuffChance;
+	Params.Character_DeathImpulseMagnitude = Character_DeathImpulseMagnitude;
+	Params.Weapon_DeathImpulseMagnitude = Weapon_DeathImpulseMagnitude;
+	Params.KnockbackMagnitude = KnockbackMagnitude;
+	Params.KnockbackChance = KnockbackChance;
 	return Params;
 }
 

@@ -25,4 +25,15 @@ protected:
 	
 	UFUNCTION(BlueprintCallable , BlueprintNativeEvent)
 	void SpawnProjectile(FVector AimLocation ,const struct FGameplayTag SocketTag);
+	UFUNCTION(BlueprintCallable)
+	void SpawnProjectiles(FVector AimLocation ,const struct FGameplayTag SocketTag ,AActor* HomingTarget);
+	
+	
+protected:
+	
+	UPROPERTY(EditDefaultsOnly , Category = "FireBolt")
+	float ProjectileSpread = 90.f;
+	
+	UPROPERTY(EditDefaultsOnly , Category = "FireBolt")
+	int32 MaxNumProjectiles = 5;
 };

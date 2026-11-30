@@ -23,6 +23,7 @@ void UAuraWidgetController::BroadcastInitialValues()
 
 void UAuraWidgetController::BindCallbacksToDependencies()
 {
+
 }
 
 void UAuraWidgetController::OnAbilityEquipped(const FGameplayTag& AbilityTag, const FGameplayTag& Status,
@@ -49,6 +50,7 @@ void UAuraWidgetController::BroadcastAbilityInfo()
 	});
 	GetAuraASC()->ForEachAbility(BroadcastDelegate);
 }
+
 
 AAuraPlayerController* UAuraWidgetController::GetAuraPC()
 {

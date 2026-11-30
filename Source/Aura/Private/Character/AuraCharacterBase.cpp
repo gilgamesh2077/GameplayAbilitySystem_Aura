@@ -157,7 +157,7 @@ TArray<FTaggedMontage> AAuraCharacterBase::GetTaggedMontages_Implementation() co
 	return AttackMontages;
 }
 
-void AAuraCharacterBase::Die()
+void AAuraCharacterBase::Die(const FVector& Character_DeathImpulse , const FVector& Weapon_DeathImpulse)
 {
 	if (bDead)
 	{
@@ -171,7 +171,7 @@ void AAuraCharacterBase::Die()
 	}
 
 	Weapon->DetachFromComponent(FDetachmentTransformRules(EDetachmentRule::KeepWorld,true));
-	MulticastHandleDeath();
+	MulticastHandleDeath(Character_DeathImpulse,Weapon_DeathImpulse);
 }
 
 UNiagaraSystem* AAuraCharacterBase::GetBloodEffect_Implementation()
@@ -200,7 +200,7 @@ ECharacterClass AAuraCharacterBase::GetCharacterClass_Implementation()
 }
 
 
-void AAuraCharacterBase::MulticastHandleDeath_Implementation()
+void AAuraCharacterBase::MulticastHandleDeath_Implementation(const FVector& Character_DeathImpulse , const FVector& Weapon_DeathImpulse)
 {
 	
 	UGameplayStatics::PlaySoundAtLocation(this,DeathSound,GetActorLocation());
@@ -209,11 +209,16 @@ void AAuraCharacterBase::MulticastHandleDeath_Implementation()
 	Weapon->SetEnableGravity(true);
 	Weapon->SetCollisionEnabled(ECollisionEnabled::PhysicsOnly);
 	Weapon->SetCollisionResponseToChannel(ECC_WorldStatic,ECR_Block);
+	// 第三个参数 bVelChange=true：把向量当成直接的速度改变量。
+	// 默认的 false 会把冲量除以骨骼质量，技能里配置的 60 会被压到几乎为零，
+	// 现象就是"明明传了向量却完全看不出被击飞"。
+	Weapon->AddImpulse(Weapon_DeathImpulse, NAME_None, true);
 	
 	GetMesh()->SetSimulatePhysics(true);
 	GetMesh()->SetEnableGravity(true);
 	GetMesh()->SetCollisionEnabled(ECollisionEnabled::PhysicsOnly);
 	GetMesh()->SetCollisionResponseToChannel(ECC_WorldStatic,ECR_Block);
+	GetMesh()->AddImpulse(Character_DeathImpulse, NAME_None, true);
 	
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Dissolve();

@@ -7,6 +7,8 @@
 #include "DamageTextComponent.generated.h"
 
 
+struct FGameplayTag;
+
 UCLASS(ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))
 class AURA_API UDamageTextComponent : public UWidgetComponent
 {
@@ -15,7 +17,6 @@ class AURA_API UDamageTextComponent : public UWidgetComponent
 public:
 	
 	UFUNCTION(BlueprintImplementableEvent , BlueprintCallable)
-	void SetDamageText(float Damage, bool bBlockedHit, bool bCriticalHit);
-
-
+	void SetDamageText(float Damage, bool bBlockedHit, bool bCriticalHit , bool bDebuff ,const FGameplayTag& DamageType);
+	
 };

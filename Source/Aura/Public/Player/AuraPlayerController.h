@@ -30,7 +30,7 @@ public:
 	virtual void PlayerTick(float DeltaTime);
 	
 	UFUNCTION(Client , Reliable)
-	void ShowDamageNumber(float DamageAmount , ACharacter *TargetCharacter, bool bBlockedHit, bool bCriticalHit);
+	void ShowDamageNumber(float DamageAmount , ACharacter *TargetCharacter, bool bBlockedHit, bool bCriticalHit, bool bDebuff,const FGameplayTag& DamageType);
 	
 	UPROPERTY(BlueprintReadOnly)
 	TObjectPtr<UAuraAbilitySystemComponent> AuraAbilitySystemComponent;

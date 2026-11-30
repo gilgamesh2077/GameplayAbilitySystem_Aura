@@ -59,6 +59,7 @@ public:
 	FAbilityInfoSignature AbilityInfoDelegate;
 	
 	void BroadcastAbilityInfo();
+
 protected:
 	
 	UPROPERTY(BlueprintReadOnly ,Category = "WidgetController")

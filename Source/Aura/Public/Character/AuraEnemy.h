@@ -50,7 +50,7 @@ public:
 	/* Combat Interface*/
 	virtual int32 GetAuraCharacterLevel_Implementation() const override;
 	
-	virtual void Die() override;
+	virtual void Die(const FVector& Character_DeathImpulse , const FVector& Weapon_DeathImpulse) override;
 	
 	virtual void SetHitReacting_Implementation(bool bInHitReacting) override;
 	/*End Combat Interface*/
