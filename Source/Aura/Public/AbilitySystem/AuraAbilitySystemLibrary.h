@@ -103,7 +103,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "AuraAbilitySystemLibrary|DamageEffect")
 	static FGameplayEffectContextHandle ApplyDamageEffect(const FDamageEffectParams& DamageEffectParams);
 	
-
+	UFUNCTION(BlueprintPure, Category = "AuraAbilitySystemLibrary | GameplayMechanics")
+	static TArray<FRotator> EvenlySpacedRotators(const FVector& Forward , const FVector& Axis , float Spread ,int32 NumRotators);
+	
+	UFUNCTION(BlueprintPure, Category = "AuraAbilitySystemLibrary | GameplayMechanics")
+	static TArray<FVector> EvenlySpacedVectors(const FVector& Forward , const FVector& Axis , float Spread ,int32 NumVectors);
+	
 	/** Debuff 标签 → GameMode 上配置的 Debuff GE 资产（找不到返回空） */
 	static TSubclassOf<UGameplayEffect> GetDebuffEffectClass(const UObject* WorldContextObject, const FGameplayTag& DebuffTag);
 	

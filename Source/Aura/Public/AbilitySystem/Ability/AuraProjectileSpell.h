@@ -31,6 +31,7 @@ class AURA_API UAuraProjectileSpell : public UProjectileSpell
 
 public:
 	UAuraProjectileSpell();
+	
 	void RequestTargetData();
 	
 	virtual FString GetDescription(int32 Level) override;
@@ -51,7 +52,6 @@ private:
 	virtual void CancelAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
 	                           const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateCancelAbility) override;
 
-
 protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combo")
 	TObjectPtr<UAnimMontage> AttackMontage;
@@ -67,9 +67,6 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combo")
 	FGameplayTag MontageEventTag;
-	
-	UPROPERTY(EditDefaultsOnly)
-	int32 NumProjectiles = 5;
 	
 	float GetManaCost(float InLevel = 1.f) const;
 	float GetCooldown(float InLevel = 1.f) const; 

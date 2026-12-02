@@ -13,14 +13,16 @@
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Components/AudioComponent.h"
+#include "Interaction/EnemyInterface.h"
 
 
 // Sets default values
 AAuraProjectile::AAuraProjectile()
 {
 	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
 	bReplicates = true;
+	
 	
 	Sphere = CreateDefaultSubobject<USphereComponent>("Sphere");
 	SetRootComponent(Sphere);
@@ -32,8 +34,6 @@ AAuraProjectile::AAuraProjectile()
 	Sphere->SetCollisionResponseToChannel(ECC_Pawn,ECR_Overlap);
 	
 	ProjectileMovement = CreateDefaultSubobject<UProjectileMovementComponent>("ProjectileMovement");
-	ProjectileMovement->InitialSpeed = 550.f;
-	ProjectileMovement->MaxSpeed = 550.f;
 	ProjectileMovement->ProjectileGravityScale = 0.f;
 }
 
@@ -42,6 +42,11 @@ void AAuraProjectile::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	
 	DOREPLIFETIME(AAuraProjectile, bHit);
+	DOREPLIFETIME(AAuraProjectile, HomingTarget);
+	DOREPLIFETIME(AAuraProjectile, RepHomingTargetLocation);
+	DOREPLIFETIME(AAuraProjectile, RepHomingAcceleration);
+	DOREPLIFETIME(AAuraProjectile, RepInitialSpeed);
+	DOREPLIFETIME(AAuraProjectile, RepMaxSpeed);
 }
 
 void AAuraProjectile::Destroyed()
@@ -65,6 +70,79 @@ void AAuraProjectile::BeginPlay()
 	SetLifeSpan(LifeSpan);
 	Sphere->OnComponentBeginOverlap.AddDynamic(this,&AAuraProjectile::OnSphereOverlap);
 	LoopingSoundComponent = UGameplayStatics::SpawnSoundAttached(LoopingSound,GetRootComponent());
+	// 不要开移动复制：客户端需要靠本地模拟才能得到平滑曲线。
+	// 一旦开启，服务器的 ReplicatedMovement 会周期性把位置瞬移回来，
+	// 和本地模拟互相拉扯 —— 那就是看到的抖动。
+	// 命中判定本来就在服务器上做，客户端的位置只是表现，不需要服务器纠正。
+	SetReplicateMovement(false);
+	
+	// 随机初速只在服务器掷一次，客户端靠复制拿到同一个值。
+	// 如果两边各掷一次，客户端和服务器会是两条速度不同、轨迹也不同的弹。
+	if (HasAuthority())
+	{
+		RepInitialSpeed = FMath::FRandRange(MinInitialSpeed,MaxInitialSpeed);
+		RepMaxSpeed = MaxSpeed;
+	}
+	ApplyReplicatedMotion();
+}
+
+/** 客户端上的复制值到达时（初始复制或后续更新）再补一次 */
+void AAuraProjectile::PostNetInit()
+{
+	Super::PostNetInit();
+	ApplyReplicatedMotion();
+}
+
+void AAuraProjectile::OnRep_ReplicatedMotion()
+{
+	ApplyReplicatedMotion();
+}
+
+void AAuraProjectile::ApplyReplicatedMotion()
+{
+	// 复制值还没到（客户端 BeginPlay 可能早于初始复制）
+	if (RepInitialSpeed <= 0.f) return;
+	
+	if (!bMotionApplied)
+	{
+		ProjectileMovement->InitialSpeed = RepInitialSpeed;
+		ProjectileMovement->MaxSpeed = RepMaxSpeed > 0.f ? RepMaxSpeed : MaxSpeed;
+		// InitialSpeed 只在 InitializeComponent 里生效一次，这里显式把初速补上，
+		// 否则客户端会停在 CDO 的 550
+		ProjectileMovement->Velocity = GetActorForwardVector() * RepInitialSpeed;
+		bMotionApplied = true;
+	}
+	
+	// 服务器的追踪目标在 SpawnProjectiles 里已经按"敌人 / 点击点"建好了
+	if (HasAuthority()) return;
+	
+	// 客户端：优先追复制的敌人引用（位置实时），否则退回点击点。
+	// 必须和服务器用同一个判断：只有实现 UEnemyInterface 的 Actor 才按 RootComponent 追，
+	// 否则鼠标打到地板/墙时，客户端会去追那个 Actor 的根组件（往往是地图原点）。
+	USceneComponent* DesiredTarget = nullptr;
+	if (IsValid(HomingTarget) && HomingTarget->Implements<UEnemyInterface>())
+	{
+		DesiredTarget = HomingTarget->GetRootComponent();
+	}
+	else if (!RepHomingTargetLocation.IsNearlyZero())
+	{
+		if (!HomingTargetSceneComponent)
+		{
+			USceneComponent* Point = NewObject<USceneComponent>(this);
+			Point->RegisterComponent();
+			HomingTargetSceneComponent = Point;
+		}
+		HomingTargetSceneComponent->SetWorldLocation(RepHomingTargetLocation);
+		DesiredTarget = HomingTargetSceneComponent;
+	}
+	
+	if (!DesiredTarget) return;
+	// 幂等：BeginPlay / PostNetInit / OnRep 都会调到这里；敌人引用晚到时允许替换目标
+	if (ProjectileMovement->HomingTargetComponent.Get() == DesiredTarget) return;
+	
+	ProjectileMovement->HomingTargetComponent = DesiredTarget;
+	ProjectileMovement->HomingAccelerationMagnitude = RepHomingAcceleration;
+	ProjectileMovement->bIsHomingProjectile = true;
 }
 
 void AAuraProjectile::OnHit()
@@ -104,6 +182,31 @@ void AAuraProjectile::OnSphereOverlap(UPrimitiveComponent* OverlappedComponent, 
 		bHit = true;
 		Destroy();
 	}
+}
+
+void AAuraProjectile::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	
+	// 服务器：让复制的"点击点"实时跟随敌人。
+	// 这样即使客户端拿不到敌人 Actor 引用（没复制过来 / 晚到），
+	// 退回点击点分支时也能追到同一个位置，而不是停在开火那一刻的旧点。
+	if (HasAuthority() && IsValid(HomingTarget))
+	{
+		RepHomingTargetLocation = HomingTarget->GetActorLocation();
+	}
+	
+	ProjectileMovement->AddForce(ProjectileMovement->Velocity.GetSafeNormal() * Acceleration);
+	
+	if (ProjectileMovement->HomingTargetComponent.IsValid())
+	{
+		const FVector ToTarget = ProjectileMovement->HomingTargetComponent->GetComponentLocation() - GetActorLocation();
+		if (ToTarget.SizeSquared() < FMath::Square(150.f) || FVector::DotProduct(GetVelocity(), ToTarget) < 0.f)
+		{
+			ProjectileMovement->bIsHomingProjectile = false;
+		}
+	}
+	
 }
 
 

@@ -7,6 +7,7 @@
 #include "GameplayTagContainer.h"
 #include "AuraPlayerController.generated.h"
 
+class UNiagaraSystem;
 class UDamageTextComponent;
 class UAuraAbilitySystemComponent;
 class UInputMappingContext;
@@ -37,7 +38,8 @@ public:
 protected:
 	virtual void BeginPlay() override;	
 	virtual void SetupInputComponent() override;
-	
+	bool StopAttackingByMovement();
+
 private:
 	
 	UPROPERTY(EditAnywhere, Category = "Input")
@@ -69,8 +71,6 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UAuraInputConfig> InputConfig;
 	
-	
-	
 	UAuraAbilitySystemComponent* GetASC();
 	
 	FVector CachedDestination = FVector::ZeroVector;
@@ -78,10 +78,14 @@ private:
 	float ShortPressThreshold = 0.5f;
 	bool bAutoRunning = false;
 	bool bTargeting = false;
+	bool bIsEnemy = false;
 	
 	
 	UPROPERTY(EditDefaultsOnly)
 	float AutoRunAcceptanceRadius = 50.f;
+	
+	UPROPERTY(EditDefaultsOnly)
+	TObjectPtr<UNiagaraSystem> ClickNiagaraSystem;
 	
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<USplineComponent> Spline;

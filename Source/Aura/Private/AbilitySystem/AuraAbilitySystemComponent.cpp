@@ -112,6 +112,7 @@ void UAuraAbilitySystemComponent::AbilityInputTagPressed(const FGameplayTag& Inp
 		}
 		else
 		{
+			//连段已经结束，尝试激活下一个技能实例
 			TryActivateAbility(AbilitySpec.Handle);
 		}
 	}

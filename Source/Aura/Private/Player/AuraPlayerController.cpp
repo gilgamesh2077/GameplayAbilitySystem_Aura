@@ -7,6 +7,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "NavigationPath.h"
 #include "NavigationSystem.h"
+#include "NiagaraFunctionLibrary.h"
 #include "Input/AuraInputComponent.h"
 #include "Interaction/EnemyInterface.h"
 #include "AbilitySystem/AuraAbilitySystemComponent.h"
@@ -44,18 +45,7 @@ void AAuraPlayerController::AutoRun()
 {
 	if (!bAutoRunning)return;
 	
-	if (bAttacking)
-	{
-		UAuraAbilitySystemComponent* ASC = GetASC();
-		if (ASC && ASC->IsComboAttackInterruptible())
-		{
-			CancelComboAttackForMovement();
-		}
-		else
-		{
-			return;
-		}
-	}
+	if (!StopAttackingByMovement()) return;
 	
 	if (APawn* ControlledPawn = GetPawn())
 	{
@@ -74,7 +64,16 @@ void AAuraPlayerController::AutoRun()
 void AAuraPlayerController::CursorTrace()
 {
 	GetHitResultUnderCursor(ECC_Visibility,false,CursorHit);
-	if (!CursorHit.bBlockingHit)return;
+	if (!CursorHit.bBlockingHit)
+	{
+		// 鼠标指向地图外（天空/地图边界外）：必须清掉悬停目标。
+		// 不能直接 return —— 那样 ThisActor 会保留上一帧的敌人，
+		// bTargeting 一直是 true，点击天空也会释放一次空法术。
+		LastActor = ThisActor;
+		ThisActor = nullptr;
+		if (LastActor) LastActor->UnHighlightActor();
+		return;
+	}
 	
 	LastActor = ThisActor;
 	ThisActor = Cast<IEnemyInterface>(CursorHit.GetActor());
@@ -101,21 +100,29 @@ void AAuraPlayerController::CursorTrace()
 
 void AAuraPlayerController::AbilityInputTagPressed(FGameplayTag InputTag)
 {
-	if (InputTag.MatchesTagExact(FAuraGameplayTags::Get().InputTag_LMB))
+	// 用一次新的射线，而不是上一帧缓存下来的 CursorHit：
+	// 鼠标指向地图外（没有 blocking hit）时，这次点击应当完全没有响应
+	FHitResult PressHit;
+	GetHitResultUnderCursor(ECC_Visibility,false,PressHit);
+	if (!PressHit.bBlockingHit)
 	{
-		bTargeting = ThisActor ? true : false;
+		// 必须把 bTargeting 清掉：Held 事件紧接着也会触发，
+		// 而 ASC 的 AbilityInputTagHeld 会直接 TryActivateAbility。
+		// 只 return 不清标志的话，会沿用上一次的 true，点空气照样挥刀。
+		bTargeting = false;
 		bAutoRunning = false;
-		// A queued combo must still receive LMB presses after the cursor leaves the enemy.
+		return;
+	}
+		
+	bTargeting = PressHit.GetActor() != nullptr;
+	bIsEnemy = bTargeting && PressHit.GetActor()->Implements<UEnemyInterface>();
+	if (bShiftKeyDown || bIsEnemy || !InputTag.MatchesTagExact(FAuraGameplayTags::Get().InputTag_LMB))
+	{// 如果一直按住shift 或者是 敌人 直接判定为攻击
+		bAutoRunning = false;
 		if ((bTargeting || bAttacking) && GetASC())
 		{
 			GetASC()->AbilityInputTagPressed(InputTag);
 		}
-		return;
-	}
-
-	if (GetASC())
-	{
-		GetASC()->AbilityInputTagPressed(InputTag);
 	}
 }
 
@@ -123,23 +130,29 @@ void AAuraPlayerController::AbilityInputTagReleased(FGameplayTag InputTag)
 {
 	if (!InputTag.MatchesTagExact(FAuraGameplayTags::Get().InputTag_LMB))
 	{
-		if (GetASC())
+		if (GetASC() && CursorHit.bBlockingHit)
 		{
 			GetASC()->AbilityInputTagReleased(InputTag);
 		}
-		return ;
+		return;
 	}
 	
-	if (GetASC())
+	if (!bShiftKeyDown && !bIsEnemy)
 	{
-		GetASC()->AbilityInputTagReleased(InputTag);
-	}
-	
-	if (!bTargeting && !bShiftKeyDown)
-	{
+		// 鼠标指向地图外：既不攻击也不移动，直接忽略这次点击
+		if (!CursorHit.bBlockingHit)
+		{
+			FollowTime = 0.f;
+			return;
+		}
+		
 		// 火球未出手时锁定点地移动，出手后才允许点击地面打断连击。
-		if (bAttacking && GetASC() && !GetASC()->IsComboAttackInterruptible()) return;
-
+		if (bAttacking && GetASC() && !GetASC()->IsComboAttackInterruptible())
+		{
+			FollowTime = 0.f;
+			return;
+		}
+		//以下为鼠标点击移动逻辑
 		const APawn* ControlledPawn = GetPawn();
 		if (FollowTime <= ShortPressThreshold && ControlledPawn) //鼠标点击移动
 		{
@@ -158,60 +171,65 @@ void AAuraPlayerController::AbilityInputTagReleased(FGameplayTag InputTag)
 				}
 				
 			}
-			
+			UNiagaraFunctionLibrary::SpawnSystemAtLocation(this,ClickNiagaraSystem,CachedDestination);
 		}
+		FollowTime = 0.f;
+		return;
 	}
+	
+	if (GetASC() && (bShiftKeyDown || bIsEnemy))
+	{
+		GetASC()->AbilityInputTagReleased(InputTag);
+	}
+	
 	FollowTime = 0.f;
 }
 
 void AAuraPlayerController::AbilityInputTagHeld(FGameplayTag InputTag)
 {
-	
 	if (!InputTag.MatchesTagExact(FAuraGameplayTags::Get().InputTag_LMB))
 	{
-		if (GetASC())
+		if (GetASC() && CursorHit.bBlockingHit)
 		{
 			GetASC()->AbilityInputTagHeld(InputTag);
 		}
 		return ;
 	}
 	
-	if (bTargeting || bShiftKeyDown)
+	// 鼠标没指向任何表面：不朝旧的 CachedDestination 移动
+	if (!CursorHit.bBlockingHit) return;
+	
+	if (bShiftKeyDown)// 持续攻击技能触发
 	{
+		bAutoRunning = false;
 		if (GetASC())
 		{
 			GetASC()->AbilityInputTagHeld(InputTag);
 		}
+		FollowTime = 0.f;
+		return;
 	}
-	else
+		
+	FollowTime += GetWorld()->GetDeltaSeconds();
+		
+	if (CursorHit.bBlockingHit)
 	{
-		
-		if (bAttacking)
-		{
-			UAuraAbilitySystemComponent* ASC = GetASC();
-			if (ASC && ASC->IsComboAttackInterruptible())
-			{
-				CancelComboAttackForMovement();
-			}
-			else
-			{
-				return;
-			}
-		}
-		
-		FollowTime += GetWorld()->GetDeltaSeconds();
-		
-		if (CursorHit.bBlockingHit)
-		{
-			CachedDestination = CursorHit.ImpactPoint;
-		}
-		
-		if (APawn* ControlledPawn = GetPawn())
-		{
-			const FVector WorldDirection = (CachedDestination - ControlledPawn->GetActorLocation()).GetSafeNormal();
-			ControlledPawn->AddMovementInput(WorldDirection);
-		}
+		CachedDestination = CursorHit.ImpactPoint;
 	}
+	
+	if (!StopAttackingByMovement())
+	{
+		FollowTime = 0.f;
+		return;
+	}
+		
+	if (APawn* ControlledPawn = GetPawn())
+	{
+		bAutoRunning = false;
+		const FVector WorldDirection = (CachedDestination - ControlledPawn->GetActorLocation()).GetSafeNormal();
+		ControlledPawn->AddMovementInput(WorldDirection);
+	}
+	
 }
 
 UAuraAbilitySystemComponent* AAuraPlayerController::GetASC()
@@ -222,7 +240,6 @@ UAuraAbilitySystemComponent* AAuraPlayerController::GetASC()
 	}
 	return AuraAbilitySystemComponent;
 }
-
 
 void AAuraPlayerController::BeginPlay()
 {
@@ -256,23 +273,27 @@ void AAuraPlayerController::SetupInputComponent()
 	AuraInputComponent->BindAbilityActions(InputConfig,this,&ThisClass::AbilityInputTagPressed,&ThisClass::AbilityInputTagReleased,&ThisClass::AbilityInputTagHeld);
 }
 
-void AAuraPlayerController::Move(const FInputActionValue& InputActionValue)
+bool AAuraPlayerController::StopAttackingByMovement()
 {
-	bAutoRunning = false;
-	const FVector2D InputAxisVector = InputActionValue.Get<FVector2D>();
-	if (InputAxisVector.IsNearlyZero()) return;
 	if (bAttacking)
 	{
 		UAuraAbilitySystemComponent* ASC = GetASC();
 		if (ASC && ASC->IsComboAttackInterruptible())
 		{
 			CancelComboAttackForMovement();
+			return true;
 		}
-		else
-		{
-			return;
-		}
+		return false;
 	}
+	return true;
+}
+
+void AAuraPlayerController::Move(const FInputActionValue& InputActionValue)
+{
+	bAutoRunning = false;
+	const FVector2D InputAxisVector = InputActionValue.Get<FVector2D>();
+	if (InputAxisVector.IsNearlyZero()) return;
+	if (!StopAttackingByMovement()) return;
 	const FRotator YawRotation (0.f,GetControlRotation().Yaw,0.f);
 	
 	const FVector ForwardDirection = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::X);

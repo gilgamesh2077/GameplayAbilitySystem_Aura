@@ -14,6 +14,7 @@
 #include "Interaction/EnemyInterface.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Player/AuraPlayerController.h"
+#include "GameFramework/PlayerController.h"
 #include "Abilities/Tasks/AbilityTask_WaitInputPress.h"
 #include "AbilitySystem/AuraAttributeSet.h"
 
@@ -44,7 +45,6 @@ UAuraProjectileSpell::UAuraProjectileSpell()
 void UAuraProjectileSpell::RequestTargetData()
 {
 	if (bWaitingForTargetData)return;
-
 	bWaitingForTargetData = true;
 	TargetDataUnderMouseTask = UTargetDataUnderMouse::CreateTargetDataUnderMouse(this);
 	TargetDataUnderMouseTask->ValidData.AddDynamic(this,&ThisClass::UAuraProjectileSpell::HandleTargetDataUnderMouse); 
@@ -99,7 +99,7 @@ FString UAuraProjectileSpell::GetDescription(int32 Level)
 			),
 			Level,
 			-ManaCost,
-			FMath::Min(Level , NumProjectiles),
+			FMath::Min(Level , MaxNumProjectiles),
 			ScaleDamage,
 			Cooldown);
 	}
@@ -128,12 +128,13 @@ FString UAuraProjectileSpell::GetNextLevelDescription(int32 Level)
 		),
 		Level+1,
 		-NextLevelManaCost,
-		FMath::Min(Level+1 , NumProjectiles),
+		FMath::Min(Level+1 , MaxNumProjectiles),
 		ScaleDamage,
 		NextLevelCooldown);
 	
 	
 }
+
 
 void UAuraProjectileSpell::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
                                            const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo,
@@ -151,6 +152,7 @@ void UAuraProjectileSpell::ActivateAbility(const FGameplayAbilitySpecHandle Hand
 	// 连击属于同一次技能：起手只检查并扣除消耗。冷却由整段连击共享，
 	// 在连击真正结束（FinishComboChain）时才提交，避免冷却从 Attack1 起手就被消耗掉。
 	// 冷却期间的拦截仍由激活阶段的 CanActivateAbility → CheckCooldown 完成。
+	
 	if (!CommitAbilityCost(Handle, ActorInfo, ActivationInfo))
 	{
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
@@ -179,6 +181,7 @@ void UAuraProjectileSpell::ActivateAbility(const FGameplayAbilitySpecHandle Hand
 	}
 	
 	RequestTargetData();
+	
 	MontageTask = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(
 		this, NAME_None, AttackMontage, AttackPlayRate, ComboSections[CurrentComboSectionIndex].SectionName, true, RootMotionTranslationScale);
 	MontageTask->OnCompleted.AddDynamic(this, &ThisClass::HandleMontageCompleted);
@@ -312,16 +315,22 @@ float UAuraProjectileSpell::GetCooldown(float InLevel) const
 
 void UAuraProjectileSpell::HandleTargetDataUnderMouse(const FGameplayAbilityTargetDataHandle& DataHandle)
 {
+	HomingTarget = nullptr;
+	ProjectileTargetLocation = FVector();
 	if (DataHandle.IsValid(0))
 	{
 		const FHitResult HitResult = UAbilitySystemBlueprintLibrary::GetHitResultFromTargetData(DataHandle, 0);
 		if (HitResult.bBlockingHit)
 		{
+			if (HitResult.GetActor())
+			{
+				HomingTarget = HitResult.GetActor();
+			}
 			ProjectileTargetLocation = HitResult.Location;
 			ICombatInterface::Execute_UpdateFacingRotationFromLocation(GetAvatarActorFromActorInfo(),ProjectileTargetLocation);
 		}
 	}
-
+	
 	if (TargetDataUnderMouseTask)
 	{
 		TargetDataUnderMouseTask->EndTask();
@@ -351,7 +360,7 @@ void UAuraProjectileSpell::HandleMontageEvent(FGameplayEventData Payload)
 	}
 
 	if (ProjectileTargetLocation == FVector()) return;
-	SpawnProjectile(ProjectileTargetLocation ,FAuraGameplayTags::Get().CombatSocket_Weapon);
+	SpawnProjectiles(ProjectileTargetLocation ,FAuraGameplayTags::Get().CombatSocket_Weapon,HomingTarget);
 }
 
 void UAuraProjectileSpell::HandleComboWindowClosed(FGameplayEventData Payload)
@@ -385,6 +394,7 @@ void UAuraProjectileSpell::ResetComboState()
 	QueuedComboSectionIndex = INDEX_NONE;
 	bComboCooldownCommitted = false;
 	ProjectileTargetLocation = FVector();
+	HomingTarget = nullptr;
 	if (ComboWindowClosedTask)
 	{
 		ComboWindowClosedTask->EndTask();
@@ -439,9 +449,8 @@ void UAuraProjectileSpell::HandleComboInputPressed(float TimeWaited)
 	// 只有连击窗口内的输入才会排队下一段；窗口外（前摇/后摇）的输入一律忽略。
 	// 后摇中的再次攻击由 ASC::AbilityInputTagPressed 走“重新激活”分支处理。
 	QueueNextComboSection();
-
 	RequestTargetData();
-
+	
 	if (IsActive())
 	{
 		WaitForComboInput();

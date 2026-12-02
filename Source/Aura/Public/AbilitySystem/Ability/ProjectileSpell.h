@@ -26,7 +26,7 @@ protected:
 	UFUNCTION(BlueprintCallable , BlueprintNativeEvent)
 	void SpawnProjectile(FVector AimLocation ,const struct FGameplayTag SocketTag);
 	UFUNCTION(BlueprintCallable)
-	void SpawnProjectiles(FVector AimLocation ,const struct FGameplayTag SocketTag ,AActor* HomingTarget);
+	void SpawnProjectiles(FVector AimLocation ,const struct FGameplayTag SocketTag ,AActor* InHomingTarget);
 	
 	
 protected:
@@ -36,4 +36,20 @@ protected:
 	
 	UPROPERTY(EditDefaultsOnly , Category = "FireBolt")
 	int32 MaxNumProjectiles = 5;
+	
+	UPROPERTY(EditDefaultsOnly , Category = "FireBolt")
+	float HomingAccelerationMin = 1600.f;
+	
+	UPROPERTY(EditDefaultsOnly , Category = "FireBolt")
+	float HomingAccelerationMax = 3200.f;
+	
+	UPROPERTY(EditDefaultsOnly , Category = "FireBolt")
+	bool bLaunchHomingProjectiles = true;
+	
+	UPROPERTY()
+	int32 NumProjectiles = 1;
+	
+	UPROPERTY()
+	AActor* HomingTarget = nullptr;
+	
 };
