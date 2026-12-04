@@ -3,11 +3,13 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GameplayPrediction.h"
 #include "GameplayTagContainer.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "Data/CharacterClassInfo.h"
 #include "AuraAbilitySystemLibrary.generated.h"
 
+struct FGameplayAbilitySpec;
 struct FDamageEffectParams;
 class UAbilityInfo;
 class USpellMenuWidgetController;
@@ -113,4 +115,8 @@ public:
 	static TSubclassOf<UGameplayEffect> GetDebuffEffectClass(const UObject* WorldContextObject, const FGameplayTag& DebuffTag);
 	
 	static int32 GetXPRewardForClassAndLevel(const UObject* WorldContextObject, ECharacterClass CharacterClass, int32 CharacterLevel);
+	
+	static FPredictionKey GetPredictionKeyFromSpec(const FGameplayAbilitySpec& Spec);
+	
+	static UGameplayAbility* GetAbilityInstance(const FGameplayAbilitySpec& Spec);
 };

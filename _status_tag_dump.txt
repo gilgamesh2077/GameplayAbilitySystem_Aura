@@ -1,0 +1,45 @@
+==================== /Game/Blueprints/AbilitySystem/Aura/Abilities/Offensive/FireBolt/GA_FireBolt
+CDO: <Object '/Game/Blueprints/AbilitySystem/Aura/Abilities/Offensive/FireBolt/GA_FireBolt.Default__GA_FireBolt_C' (0x000002CA7FE76E00) Class 'GA_FireBolt_C'>
+  ability_tags                 = <Struct 'GameplayTagContainer' (0x000002CA7FE76EE0) {gameplay_tags: ((TagName="Abilities.Fire.FireBolt"),(TagName="Combo"))}>
+  asset_tags                   = <no property>
+  cancel_abilities_with_tag    = <Struct 'GameplayTagContainer' (0x000002CA7FE77000) {gameplay_tags: }>
+  block_abilities_with_tag     = <Struct 'GameplayTagContainer' (0x000002CA7FE77020) {gameplay_tags: }>
+  activation_owned_tags        = <Struct 'GameplayTagContainer' (0x000002CA7FE77040) {gameplay_tags: }>
+  activation_required_tags     = <Struct 'GameplayTagContainer' (0x000002CA7FE77060) {gameplay_tags: }>
+  activation_blocked_tags      = <Struct 'GameplayTagContainer' (0x000002CA7FE77080) {gameplay_tags: ((TagName="Status.Falling"))}>
+  source_required_tags         = <Struct 'GameplayTagContainer' (0x000002CA7FE770A0) {gameplay_tags: }>
+  source_blocked_tags          = <Struct 'GameplayTagContainer' (0x000002CA7FE770C0) {gameplay_tags: }>
+  target_required_tags         = <Struct 'GameplayTagContainer' (0x000002CA7FE770E0) {gameplay_tags: }>
+  target_blocked_tags          = <Struct 'GameplayTagContainer' (0x000002CA7FE77100) {gameplay_tags: }>
+  instancing_policy            = <GameplayAbilityInstancingPolicy.INSTANCED_PER_ACTOR: 1>
+  net_execution_policy         = <GameplayAbilityNetExecutionPolicy.LOCAL_PREDICTED: 0>
+  b_retrigger_instanced_ability = <no property>
+  get_asset_tags ERR: 'AuraProjectileSpell' object has no attribute 'get_asset_tags'
+==================== /Game/Blueprints/AbilitySystem/Aura/Abilities/Offensive/Lightning/GA_Electrocute
+CDO: None
+  ability_tags                 = <no property>
+  asset_tags                   = <no property>
+  cancel_abilities_with_tag    = <no property>
+  block_abilities_with_tag     = <no property>
+  activation_owned_tags        = <no property>
+  activation_required_tags     = <no property>
+  activation_blocked_tags      = <no property>
+  source_required_tags         = <no property>
+  source_blocked_tags          = <no property>
+  target_required_tags         = <no property>
+  target_blocked_tags          = <no property>
+  instancing_policy            = <no property>
+  net_execution_policy         = <no property>
+  b_retrigger_instanced_ability = <no property>
+  get_asset_tags ERR: 'NoneType' object has no attribute 'get_asset_tags'
+==================== BP_AuraCharacter startup abilities
+startup_abilities = ['/Game/Blueprints/AbilitySystem/Aura/Abilities/Offensive/FireBolt/GA_FireBolt.GA_FireBolt_C', None, '/Game/Blueprints/AbilitySystem/Aura/Abilities/Offensive/Movement/GA_ApplyWalkSpeed.GA_ApplyWalkSpeed_C']
+FATAL:
+Traceback (most recent call last):
+  File "C:/Aura/Scripts/dump_status_tags.py", line 51, in <module>
+    log(prop, "=", [a.get_path_name() if a else None for a in (arr or [])])
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:/Aura/Scripts/dump_status_tags.py", line 51, in <listcomp>
+    log(prop, "=", [a.get_path_name() if a else None for a in (arr or [])])
+                    ^^^^^^^^^^^^^^^
+AttributeError: 'str' object has no attribute 'get_path_name'

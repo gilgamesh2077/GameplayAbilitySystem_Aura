@@ -178,6 +178,7 @@ void UAuraProjectileSpell::ActivateAbility(const FGameplayAbilitySpecHandle Hand
 	if (UAuraAbilitySystemComponent* ASC = Cast<UAuraAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()))
 	{
 		ASC->ResetComboAttackWindow();
+		ASC->SetComboAttackInterruptible(false);
 	}
 	
 	RequestTargetData();
@@ -330,6 +331,11 @@ void UAuraProjectileSpell::HandleTargetDataUnderMouse(const FGameplayAbilityTarg
 			ICombatInterface::Execute_UpdateFacingRotationFromLocation(GetAvatarActorFromActorInfo(),ProjectileTargetLocation);
 		}
 	}
+	else
+	{
+		HomingTarget = nullptr;
+		ProjectileTargetLocation = FVector();
+	}
 	
 	if (TargetDataUnderMouseTask)
 	{
@@ -368,7 +374,7 @@ void UAuraProjectileSpell::HandleComboWindowClosed(FGameplayEventData Payload)
 	const int32 NextComboSectionIndex = QueuedComboSectionIndex;
 	QueuedComboSectionIndex = INDEX_NONE;
 
-	if (!ComboSections.IsValidIndex(NextComboSectionIndex))
+	if (!ComboSections.IsValidIndex(NextComboSectionIndex) || ProjectileTargetLocation == FVector() /* 窗口关闭后，鼠标数据没有有效目标 */)
 	{
 		// 没有接上下一段：连击到此为止，立刻进入冷却（冷却从这里开始计时，而不是等后摇播完）。
 		// 能力仍保持激活把收招播完：这段时间移动可以打断；若玩家在冷却结束后、

@@ -1,4 +1,4 @@
-﻿// See you in the battle
+// See you in the battle
 
 #pragma once
 
@@ -56,4 +56,7 @@ public:
 	TArray<FAuraAbilityInfo> AbilityInformation;
 	
 	FAuraAbilityInfo FindAbilityInfoFromTag(const FGameplayTag& AbilityTag , bool bLogNotFound = true) const;
+	
+	/** 只查"有没有这一行"，不做任何日志/默认结构体构造，供"选身份标签"这类高频判断使用 */
+	bool HasAbilityInfoForTag(const FGameplayTag& AbilityTag) const;
 };

@@ -37,6 +37,8 @@ void FAuraGameplayTags::InitializeNativeGameplayTags()
 	GameplayTags.InputTag_4 = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("InputTag.4"),FString("Input Tag for 4 key"));
 	GameplayTags.InputTag_Passive_1 = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("InputTag.Passive.1"),FString("Input Tag for Passive 1"));
 	GameplayTags.InputTag_Passive_2 = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("InputTag.Passive.2"),FString("Input Tag for Passive 2"));
+	GameplayTags.InputTag_Space = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("InputTag.Space"),FString("Input Tag for Space key"));
+	GameplayTags.InputTag_None = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("InputTag.None"),FString("Input Tag for None key"));
 	/*
 	 * Damage Types
 	 */
@@ -96,8 +98,11 @@ void FAuraGameplayTags::InitializeNativeGameplayTags()
 	GameplayTags.DamageTypesToDebuffs.Add(GameplayTags.Damage_Arcane,GameplayTags.Debuff_WeaknessToMagic);
 	GameplayTags.DamageTypesToDebuffs.Add(GameplayTags.Damage_Physical,GameplayTags.Debuff_ShatteredArmor);
 	
-	GameplayTags.Effects_HitReact = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Effects.HitReact"),FString("Effects of HitReact"));
+	//Status_Falling
+	GameplayTags.Status_HitReact = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Status.HitReact"),FString("Status of HitReact"));
 	GameplayTags.Status_Invulnerable = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Status.Invulnerable"),FString("Invulnerable: takes no damage"));
+	GameplayTags.Status_Falling = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Status.Falling"),FString("Status of Falling"));
+	GameplayTags.Status_Walking = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Status.Walking"),FString("Status of Walking"));
 	
 	//Cooldown
 	GameplayTags.Cooldown_Summon = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Cooldown.Summon"),FString("Summon Ability Cooldown Tag"));
@@ -117,6 +122,10 @@ void FAuraGameplayTags::InitializeNativeGameplayTags()
 	GameplayTags.Abilities_Type_None = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Abilities.Type.None"),FString("Type None Abilities Tag"));
 	GameplayTags.Abilities_Type_Offensive = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Abilities.Type.Offensive"),FString("Type Offensive Abilities Tag"));
 	GameplayTags.Abilities_Type_Passive = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Abilities.Type.Passive"),FString("Type Passive Abilities Tag"));
+	GameplayTags.Abilities_ApplyMaxWalkSpeed = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Abilities.ApplyMaxWalkSpeed"),FString("Abilities ApplyMaxWalkSpeed"));
+	GameplayTags.Abilities_ApplyFallingStatus = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Abilities.ApplyFallingStatus"),FString("Abilities ApplyFallingStatus"));
+	GameplayTags.Abilities_ApplyWalkingStatus = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Abilities.ApplyWalkingStatus"),FString("Abilities ApplyWalkingStatus"));
+	GameplayTags.Abilities_Type_StatusChange = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Abilities.Type.StatusChange"),FString("Type StatusChange Abilities Tag"));
 	
 	//CombatSocket
 	GameplayTags.CombatSocket_Weapon = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("CombatSocket.Weapon"),FString("CombatSocket Weapon Tag"));
@@ -132,7 +141,16 @@ void FAuraGameplayTags::InitializeNativeGameplayTags()
 	
 	GameplayTags.Combo = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Combo"),FString("Three-stage combo attack that movement can cancel"));
 	GameplayTags.Event_Montage_ComboWindowClosed = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Event.Montage.ComboWindowClosed"),FString("Combo attack window closed"));
-
+	
+	// Block
+	GameplayTags.Block_ClickNiagaraSystem = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Block.ClickNiagaraSystem"),FString("Block.ClickNiagaraSystem"));
+	GameplayTags.Block_FallingActivatable = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Block.FallingActivatable"),FString("Block FallingActivatable"));
+	GameplayTags.Block_WalkingActivatable = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Block.WalkingActivatable"),FString("Block WalkingActivatable"));
+	GameplayTags.Block_HitReact = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Block.HitReact"),FString("Block HitReact"));
+	
+	//Abilities Activatable
+	GameplayTags.Activable_Falling = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Activable.Falling"),FString("Abilities FallingActivable"));
+	GameplayTags.Activable_Walking = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Activable.Walking"),FString("Abilities WalkingActivable"));
 }
 
 

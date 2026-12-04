@@ -51,6 +51,10 @@ void AAuraProjectile::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 
 void AAuraProjectile::Destroyed()
 {
+	if (LoopingSoundComponent)
+	{
+		LoopingSoundComponent->Stop();
+	}
 	// 服务器：命中（撞到人或墙）才播；客户端：销毁即播。
 	// 不能只信复制的 bHit —— "销毁信息"与"属性复制"不保证同一帧到达，
 	// bHit 早于销毁设置时通常能复制过去，但这属于引擎实现细节，不能当契约用。
@@ -149,7 +153,10 @@ void AAuraProjectile::OnHit()
 {
 	UGameplayStatics::PlaySoundAtLocation(this,ImpactSound,GetActorLocation(),FRotator::ZeroRotator);
 	UNiagaraFunctionLibrary::SpawnSystemAtLocation(this,ImpactEffect,GetActorLocation(),GetActorRotation());
-	if (LoopingSoundComponent) LoopingSoundComponent->Stop();
+	if (LoopingSoundComponent)
+	{
+		LoopingSoundComponent->Stop();
+	}
 }
 
 void AAuraProjectile::OnSphereOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,

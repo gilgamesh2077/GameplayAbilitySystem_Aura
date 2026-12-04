@@ -51,6 +51,8 @@ public:
 	FGameplayTag InputTag_4;
 	FGameplayTag InputTag_Passive_1;
 	FGameplayTag InputTag_Passive_2;
+	FGameplayTag InputTag_Space;
+	FGameplayTag InputTag_None;
 	
 	FGameplayTag Damage;
 	FGameplayTag Damage_Fire;
@@ -72,13 +74,15 @@ public:
 	//Knockback
 	FGameplayTag Knockback_Chance;
 	
-	//Abilities
+	//Abilities 注意一个技能只能配上一个Abilities标签 因为广播需要
 	FGameplayTag Abilities_Attack;
 	FGameplayTag Abilities_Summon;
 	FGameplayTag Abilities_Fire_FireBolt;
 	FGameplayTag Abilities_Lightning_Electrocute;
-	
 	FGameplayTag Abilities_HitReact;
+	FGameplayTag Abilities_ApplyMaxWalkSpeed;
+	FGameplayTag Abilities_ApplyFallingStatus;
+	FGameplayTag Abilities_ApplyWalkingStatus;
 	
 	FGameplayTag Abilities_None;
 	
@@ -89,7 +93,12 @@ public:
 	
 	FGameplayTag Abilities_Type_Offensive;
 	FGameplayTag Abilities_Type_Passive;
+	FGameplayTag Abilities_Type_StatusChange;
 	FGameplayTag Abilities_Type_None;
+	
+	//Abilities Activatable
+	FGameplayTag Activable_Falling;
+	FGameplayTag Activable_Walking;
 	
 	//Cooldown
 	FGameplayTag Cooldown_Summon;
@@ -111,10 +120,17 @@ public:
 	TMap<FGameplayTag , FGameplayTag> DamageTypesToResistances;
 	TMap<FGameplayTag/*Damage Type*/ , FGameplayTag/*Debuff Type*/> DamageTypesToDebuffs;
 	
-	FGameplayTag Effects_HitReact;
+	//Block
+	FGameplayTag Block_ClickNiagaraSystem;
+	FGameplayTag Block_HitReact;
+	FGameplayTag Block_FallingActivatable;
+	FGameplayTag Block_WalkingActivatable;
 	
 	//Status
+	FGameplayTag Status_HitReact;
 	FGameplayTag Status_Invulnerable;
+	FGameplayTag Status_Falling;
+	FGameplayTag Status_Walking;
 	
 	//combo
 	FGameplayTag Combo;

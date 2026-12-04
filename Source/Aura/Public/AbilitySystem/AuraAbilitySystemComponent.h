@@ -42,6 +42,8 @@ public:
 	void ForEachAbility(const FForEachAbility& Delegate);
 	
 	static FGameplayTag GetAbilityTagFromSpec(const FGameplayAbilitySpec& AbilitySpec);
+	// 优先返回 AbilityInfo 里存在的那个 Abilities.* 标签（避开 Abilities.*Activable 这类修饰标签）
+	static FGameplayTag GetAbilityTagFromSpec(const FGameplayAbilitySpec& AbilitySpec, const UAbilityInfo* AbilityInfo);
 	static FGameplayTag GetInputTagFromSpec(const FGameplayAbilitySpec& AbilitySpec);
 	static FGameplayTag GetStatusFromSpec(const FGameplayAbilitySpec& AbilitySpec);
 	FGameplayTag GetStatusFromAbilityTag(const FGameplayTag& AbilityTag);
@@ -81,6 +83,7 @@ public:
 	// 本段火球是否已经出手：只有出手后才允许用移动打断当前连击
 	void SetComboAttackInterruptible(bool bInterruptible);
 	bool IsComboAttackInterruptible() const;
+
 protected:
 	
 	

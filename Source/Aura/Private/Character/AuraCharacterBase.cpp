@@ -14,6 +14,7 @@
 #include "Aura/AuraLogChannels.h"
 #include "Kismet/GameplayStatics.h"
 #include "AbilitySystem/Debuff/DebuffNiagaraComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
 
 AAuraCharacterBase::AAuraCharacterBase()
 {
@@ -49,6 +50,43 @@ void AAuraCharacterBase::BeginPlay()
 {
 	Super::BeginPlay();
 	
+}
+
+void AAuraCharacterBase::OnMovementModeChanged(EMovementMode PrevMovementMode, uint8 PreviousCustomMode)
+{
+	const FAuraGameplayTags GameplayTags = FAuraGameplayTags::Get();
+	UAuraAbilitySystemComponent* AuraASC = nullptr;
+	if (AbilitySystemComponent)
+	AuraASC = CastChecked<UAuraAbilitySystemComponent>(AbilitySystemComponent);
+	if (AuraASC)
+	{
+		
+		if(PrevMovementMode == MOVE_Walking || PrevMovementMode == MOVE_NavWalking)
+		{
+			// 应用GA_Falling ,取消所有带Abilities_WalkingActivable标签的技能 取消GA_Walking
+			FGameplayTagContainer TagContainerToCancel;
+			TagContainerToCancel.AddTag(GameplayTags.Abilities_ApplyWalkingStatus);
+			TagContainerToCancel.AddTag(GameplayTags.Activable_Walking);
+			AuraASC->CancelAbilities(&TagContainerToCancel);
+			
+			const FGameplayTagContainer TagContainer(GameplayTags.Abilities_ApplyFallingStatus);
+			AuraASC->TryActivateAbilitiesByTag(TagContainer);
+		}
+		else 
+		{
+			// 应用GA_Walking ,取消所有带Abilities_FallingActivable标签的技能 取消GA_Falling
+			FGameplayTagContainer TagContainerToCancel;
+			TagContainerToCancel.AddTag(GameplayTags.Abilities_ApplyFallingStatus);
+			TagContainerToCancel.AddTag(GameplayTags.Activable_Falling);
+			AuraASC->CancelAbilities(&TagContainerToCancel);
+			
+			const FGameplayTagContainer TagContainer(GameplayTags.Abilities_ApplyWalkingStatus);
+			AuraASC->TryActivateAbilitiesByTag(TagContainer);
+		}
+		
+	}
+	
+	Super::OnMovementModeChanged(PrevMovementMode, PreviousCustomMode);
 }
 
 FVector AAuraCharacterBase::GetCombatSocketLocation_Implementation(const FGameplayTag& MontageTag) const
@@ -197,6 +235,11 @@ void AAuraCharacterBase::SetMaster_Implementation(AActor* InMaster)
 ECharacterClass AAuraCharacterBase::GetCharacterClass_Implementation()
 {
 	return CharacterClass;
+}
+
+void AAuraCharacterBase::SetCharacterMaxVelocity_Implementation(float InMaxVelocity)
+{
+	GetCharacterMovement()->MaxWalkSpeed = InMaxVelocity;
 }
 
 

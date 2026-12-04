@@ -131,6 +131,41 @@ int32 UAuraAbilitySystemLibrary::GetXPRewardForClassAndLevel(const UObject* Worl
 	return static_cast<int32>(XPReward);	
 }
 
+FPredictionKey UAuraAbilitySystemLibrary::GetPredictionKeyFromSpec(const FGameplayAbilitySpec& Spec)
+{
+	// 1. 对于 InstancedPerActor：直接通过 GetPrimaryInstance 获取实例
+	if (const UGameplayAbility* Instance = Spec.GetPrimaryInstance())
+	{
+		return Instance->GetCurrentActivationInfo().GetActivationPredictionKey();
+	}
+
+	// 2. 对于 InstancedPerExecution：从实例数组中取最新（或所有）实例
+	//    社区常用做法是取最后一个，代表最近一次激活的预测键
+	TArray<UGameplayAbility*> Instances = Spec.GetAbilityInstances();
+	if (Instances.Num() > 0 && Instances.Last())
+	{
+		return Instances.Last()->GetCurrentActivationInfo().GetActivationPredictionKey();
+	}
+	return FPredictionKey();
+}
+
+UGameplayAbility* UAuraAbilitySystemLibrary::GetAbilityInstance(const FGameplayAbilitySpec& Spec)
+{
+	if (UGameplayAbility* Instance = Spec.GetPrimaryInstance())
+	{
+		return Instance;
+	}
+
+	// 2. 对于 InstancedPerExecution：从实例数组中取最新（或所有）实例
+	//    社区常用做法是取最后一个，代表最近一次激活的预测键
+	TArray<UGameplayAbility*> Instances = Spec.GetAbilityInstances();
+	if (Instances.Num() > 0 && Instances.Last())
+	{
+		return Instances.Last();
+	}
+	return nullptr;
+}
+
 UCharacterClassInfo* UAuraAbilitySystemLibrary::GetCharacterClassInfo(const UObject* WorldContextObject)
 {
 	const AAuraGameModeBase* AuraGameMode = Cast<AAuraGameModeBase> (UGameplayStatics::GetGameMode(WorldContextObject));

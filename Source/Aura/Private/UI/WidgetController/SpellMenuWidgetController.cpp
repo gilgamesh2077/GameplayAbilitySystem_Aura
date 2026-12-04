@@ -1,4 +1,4 @@
-﻿// See you in the battle
+// See you in the battle
 
 
 #include "UI/WidgetController/SpellMenuWidgetController.h"
@@ -51,6 +51,18 @@ void USpellMenuWidgetController::BindCallbacksToDependencies()
 		GetAuraASC()->GetDescriptionsByAbilityTag(AbilityInfo,SelectedAbility.Ability,Description,NextLevelDescription);
 		OnSpellGlobeSelectedDelegate.Broadcast(bShouldEnableSpellPointsButton,bShouldEnableEquipButton,Description,NextLevelDescription);
 	});
+	
+	// 技能菜单的技能信息只有"打开菜单"这一瞬间的一次快照（BroadcastInitialValues -> BroadcastAbilityInfo），
+	// 而 BroadcastAbilityInfo 在 bStartupAbilitiesGiven == false 时会直接 return。
+	// 一旦菜单先于技能授予被创建/复用，这一次快照就是空的，且之后没有任何补发机会 -> 技能树/装备栏全白。
+	// 这里补上 OverlayWidgetController 同款的兜底：还没授予就先挂等广播。
+	if (UAuraAbilitySystemComponent* AuraASC = GetAuraASC())
+	{
+		if (!AuraASC->bStartupAbilitiesGiven)
+		{
+			AuraASC->AbilitiesGivenDelegate.AddUObject(this, &USpellMenuWidgetController::BroadcastAbilityInfo);
+		}
+	}
 }
 
 void USpellMenuWidgetController::SpellGlobeSelected(const FGameplayTag& AbilityTag)

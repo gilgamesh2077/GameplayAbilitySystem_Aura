@@ -1,0 +1,40 @@
+==================== /Game/Blueprints/AbilitySystem/Aura/Abilities/Offensive/FireBolt/GA_FireBolt
+asset: <Object '/Game/Blueprints/AbilitySystem/Aura/Abilities/Offensive/FireBolt/GA_FireBolt.GA_FireBolt' (0x000001EA8E7D3600) Class 'Blueprint'> class: Blueprint
+generated_class: <Object '/Game/Blueprints/AbilitySystem/Aura/Abilities/Offensive/FireBolt/GA_FireBolt.GA_FireBolt_C' (0x000001EA8E824600) Class 'BlueprintGeneratedClass'>
+CDO: <Object '/Game/Blueprints/AbilitySystem/Aura/Abilities/Offensive/FireBolt/GA_FireBolt.Default__GA_FireBolt_C' (0x000001EA8DD19600) Class 'GA_FireBolt_C'>
+  ability_tags                 = <Struct 'GameplayTagContainer' (0x000001EA8DD196E0) {gameplay_tags: ((TagName="Abilities.Fire.FireBolt"),(TagName="Combo"))}>
+  cancel_abilities_with_tag    = <Struct 'GameplayTagContainer' (0x000001EA8DD19800) {gameplay_tags: }>
+  block_abilities_with_tag     = <Struct 'GameplayTagContainer' (0x000001EA8DD19820) {gameplay_tags: }>
+  activation_owned_tags        = <Struct 'GameplayTagContainer' (0x000001EA8DD19840) {gameplay_tags: }>
+  activation_required_tags     = <Struct 'GameplayTagContainer' (0x000001EA8DD19860) {gameplay_tags: }>
+  activation_blocked_tags      = <Struct 'GameplayTagContainer' (0x000001EA8DD19880) {gameplay_tags: ((TagName="Status.Falling"))}>
+  instancing_policy            = <GameplayAbilityInstancingPolicy.INSTANCED_PER_ACTOR: 1>
+  net_execution_policy         = <GameplayAbilityNetExecutionPolicy.LOCAL_PREDICTED: 0>
+  b_retrigger_instanced_ability = <ERR AuraProjectileSpell: Failed to find property 'b_retrigger_instanced_ability' for attribute 'b_retrigger_instanced_ability' on 'GA_FireBolt_C'>
+  startup_input_tag            = <Struct 'GameplayTag' (0x000001EA8DD199E8) {}>
+==================== /Game/Blueprints/AbilitySystem/Aura/Abilities/Offensive/Lightning/GA_Electrocute
+asset: <Object '/Game/Blueprints/AbilitySystem/Aura/Abilities/Offensive/Lightning/GA_Electrocute.GA_Electrocute' (0x000001EA8E7DA800) Class 'Blueprint'> class: Blueprint
+generated_class: None
+fallback load class: None
+==================== /Game/Blueprints/AbilitySystem/Aura/Abilities/Offensive/Movement/GA_ApplyWalkSpeed
+asset: <Object '/Game/Blueprints/AbilitySystem/Aura/Abilities/Offensive/Movement/GA_ApplyWalkSpeed.GA_ApplyWalkSpeed' (0x000001EA4F4B0000) Class 'Blueprint'> class: Blueprint
+generated_class: <Object '/Game/Blueprints/AbilitySystem/Aura/Abilities/Offensive/Movement/GA_ApplyWalkSpeed.GA_ApplyWalkSpeed_C' (0x000001EA8EE78500) Class 'BlueprintGeneratedClass'>
+CDO: <Object '/Game/Blueprints/AbilitySystem/Aura/Abilities/Offensive/Movement/GA_ApplyWalkSpeed.Default__GA_ApplyWalkSpeed_C' (0x000001EA4BC18700) Class 'GA_ApplyWalkSpeed_C'>
+  ability_tags                 = <Struct 'GameplayTagContainer' (0x000001EA4BC187E0) {gameplay_tags: }>
+  cancel_abilities_with_tag    = <Struct 'GameplayTagContainer' (0x000001EA4BC18900) {gameplay_tags: }>
+  block_abilities_with_tag     = <Struct 'GameplayTagContainer' (0x000001EA4BC18920) {gameplay_tags: }>
+  activation_owned_tags        = <Struct 'GameplayTagContainer' (0x000001EA4BC18940) {gameplay_tags: }>
+  activation_required_tags     = <Struct 'GameplayTagContainer' (0x000001EA4BC18960) {gameplay_tags: }>
+  activation_blocked_tags      = <Struct 'GameplayTagContainer' (0x000001EA4BC18980) {gameplay_tags: }>
+  instancing_policy            = <GameplayAbilityInstancingPolicy.INSTANCED_PER_EXECUTION: 2>
+  net_execution_policy         = <GameplayAbilityNetExecutionPolicy.LOCAL_PREDICTED: 0>
+  b_retrigger_instanced_ability = <ERR AuraGameplayAbility: Failed to find property 'b_retrigger_instanced_ability' for attribute 'b_retrigger_instanced_ability' on 'GA_ApplyWalkSpeed_C'>
+  startup_input_tag            = <Struct 'GameplayTag' (0x000001EA4BC18AE8) {}>
+==================== DA_AuraInputConfig
+  tag=<Struct 'GameplayTag' (0x000001EA8EEE0068) {}> action=<Object '/Game/Blueprints/Input/InputAction/IA_1.IA_1' (0x000001EA4BCE4BC0) Class 'InputAction'>
+  tag=<Struct 'GameplayTag' (0x000001EA8EEE03E8) {}> action=<Object '/Game/Blueprints/Input/InputAction/IA_2.IA_2' (0x000001EA4BCE1140) Class 'InputAction'>
+  tag=<Struct 'GameplayTag' (0x000001EA8EEE0268) {}> action=<Object '/Game/Blueprints/Input/InputAction/IA_3.IA_3' (0x000001EA4BCE5E80) Class 'InputAction'>
+  tag=<Struct 'GameplayTag' (0x000001EA8EEE01E8) {}> action=<Object '/Game/Blueprints/Input/InputAction/IA_4.IA_4' (0x000001EA4BCE5F40) Class 'InputAction'>
+  tag=<Struct 'GameplayTag' (0x000001EA8EEE07E8) {}> action=<Object '/Game/Blueprints/Input/InputAction/IA_LMB.IA_LMB' (0x000001EA4BCE6000) Class 'InputAction'>
+  tag=<Struct 'GameplayTag' (0x000001EA8EEE0CA8) {}> action=<Object '/Game/Blueprints/Input/InputAction/IA_RMB.IA_RMB' (0x000001EA4BCE60C0) Class 'InputAction'>
+  tag=<Struct 'GameplayTag' (0x000001EA8EEE0E68) {}> action=<Object '/Game/Blueprints/Input/InputAction/IA_SPACE.IA_SPACE' (0x000001EA4BCE6180) Class 'InputAction'>

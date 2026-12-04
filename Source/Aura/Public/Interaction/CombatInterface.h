@@ -104,7 +104,13 @@ public:
 	UFUNCTION(BlueprintNativeEvent, BlueprintCallable)
 	ECharacterClass GetCharacterClass();
 	
+	UFUNCTION(BlueprintNativeEvent, BlueprintCallable)
+	void SetCharacterMaxVelocity(float InMaxVelocity);
+	
 	/** 必须返回引用：按值返回会让调用方拿到一个临时拷贝，AddDynamic/AddUObject 绑到拷贝上立刻失效 */
 	virtual FOnASCRegistered& GetOnASCRegisteredDelegate() = 0;
 	virtual FOnDeath& GetOnDeathDelegate() = 0;
+	
+	UFUNCTION(BlueprintImplementableEvent , BlueprintCallable)
+	void SetInShockLoop(bool InLoop);
 };

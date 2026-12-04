@@ -46,10 +46,33 @@ void UAuraAbilitySystemComponent::AddCharacterAbilities(const TArray<TSubclassOf
 void UAuraAbilitySystemComponent::AddCharacterPassiveAbilities(
 	const TArray<TSubclassOf<UGameplayAbility>>& StartupPassiveAbilities)
 {
+	const FAuraGameplayTags& GameplayTags = FAuraGameplayTags::Get();
 	for (const TSubclassOf<UGameplayAbility> AbilityClass : StartupPassiveAbilities)
 	{
 		FGameplayAbilitySpec AbilitySpec = FGameplayAbilitySpec(AbilityClass,1);
-		GiveAbilityAndActivateOnce(AbilitySpec);
+		
+		// 被动技能也要带上状态：技能菜单里 GetStatusFromSpec() 只认 Spec 上的动态标签，
+		// 没有状态标签时球的状态分支（Locked / Equipped|Unlocked / Eligible）一个都不命中，
+		// UI 只会保留设计器里的默认图 -> 看起来就是"白球"。
+		if (const UAuraGameplayAbility* AuraAbility = Cast<UAuraGameplayAbility>(AbilitySpec.Ability))
+		{
+			AbilitySpec.GetDynamicSpecSourceTags().AddTag(GameplayTags.Abilities_Status_Equipped);
+			
+			// 只有当被动真的配了"被动槽"（InputTag.Passive.*）或真实按键时才写 InputTag：
+			// InputTag.None 表示"纯逻辑被动、不占槽"，写进去会被 UI 当成已装备画进被动栏。
+			const FGameplayTag& PassiveInputTag = AuraAbility->StartupInputTag;
+			if (PassiveInputTag.IsValid() && !PassiveInputTag.MatchesTagExact(GameplayTags.InputTag_None))
+			{
+				AbilitySpec.GetDynamicSpecSourceTags().AddTag(PassiveInputTag);
+			}
+		}
+		
+		const FGameplayAbilitySpecHandle GivenHandle = GiveAbilityAndActivateOnce(AbilitySpec);
+		if (FGameplayAbilitySpec* GivenSpec = FindAbilitySpecFromHandle(GivenHandle))
+		{
+			// 状态/槽位标签必须在授予后标脏，否则客户端复制不到（客户端 UI 只会看到旧数据）
+			MarkAbilitySpecDirty(*GivenSpec);
+		}
 	}
 }
 
@@ -82,38 +105,35 @@ void UAuraAbilitySystemComponent::AbilityInputTagPressed(const FGameplayTag& Inp
 		}
 		
 		AbilitySpecInputPressed(AbilitySpec);
-
-		if (!AbilitySpec.IsActive())
-		{
-			TryActivateAbility(AbilitySpec.Handle);
-			continue;
-		}
-
-		UGameplayAbility* AbilityInstance =
-			AbilitySpec.GetPrimaryInstance();
 		
-
-		if (!AbilityInstance)
+		UAuraGameplayAbility* AuraAbility = nullptr;
+		bool IsCombo = false;
+		if (UGameplayAbility* AbilityInstance = UAuraAbilitySystemLibrary::GetAbilityInstance(AbilitySpec))
 		{
-			continue;
+			AuraAbility = Cast<UAuraGameplayAbility>(AbilityInstance);
+			IsCombo = AuraAbility->GetAssetTags().HasTagExact(FAuraGameplayTags::Get().Combo);
 		}
-
 		// 连击窗口内：按键交给 WaitInputPress，用于排队下一段。
 		// 连击已经判定结束（窗口关闭且没接上，冷却已开始）而后摇还没播完：按“重新激活”处理 ——
 		// bRetriggerInstancedAbility 会先结束旧实例再执行新技能；若冷却尚未结束，
 		// CanActivateAbility 会直接拒绝，旧实例与它的后摇都不受影响。
-		const UAuraGameplayAbility* AuraAbility = Cast<UAuraGameplayAbility>(AbilityInstance);
-		if (IsComboAttackWindowOpen() || !IsComboAttackInterruptible() || !AuraAbility || !AuraAbility->IsComboChainFinished())
+		if ((IsCombo /*火球连击 代码写的技能兼容*/
+			&& (IsComboAttackWindowOpen() || !IsComboAttackInterruptible() || !AuraAbility || !AuraAbility->IsComboChainFinished()))
+			||/* GA蓝图技能 */ (!IsCombo && AbilitySpec.IsActive()))
 		{
 			InvokeReplicatedEvent(
 				EAbilityGenericReplicatedEvent::InputPressed,
 				AbilitySpec.Handle,
-				AbilityInstance->GetCurrentActivationInfo().GetActivationPredictionKey());
+				UAuraAbilitySystemLibrary::GetPredictionKeyFromSpec(AbilitySpec));
 		}
 		else
 		{
 			//连段已经结束，尝试激活下一个技能实例
-			TryActivateAbility(AbilitySpec.Handle);
+			// 普通蓝图技能，尝试激活
+			if (!AbilitySpec.IsActive())
+			{
+				TryActivateAbility(AbilitySpec.Handle);
+			}
 		}
 	}
 }
@@ -130,13 +150,12 @@ void UAuraAbilitySystemComponent::AbilityInputTagReleased(const FGameplayTag& In
 		
 		if (AbilitySpec.IsActive())
 		{
-			if (UGameplayAbility* AbilityInstance =
-				AbilitySpec.GetPrimaryInstance())
+			if (UGameplayAbility* AbilityInstance = UAuraAbilitySystemLibrary::GetAbilityInstance(AbilitySpec))
 			{
 				InvokeReplicatedEvent(
-					EAbilityGenericReplicatedEvent::InputReleased,
-					AbilitySpec.Handle,
-					AbilityInstance->GetCurrentActivationInfo().GetActivationPredictionKey());
+				EAbilityGenericReplicatedEvent::InputReleased,
+				AbilitySpec.Handle,
+				UAuraAbilitySystemLibrary::GetPredictionKeyFromSpec(AbilitySpec));
 			}
 		}
 	}
@@ -169,6 +188,32 @@ FGameplayTag UAuraAbilitySystemComponent::GetAbilityTagFromSpec(const FGameplayA
 		}
 	}
 	return FGameplayTag();
+}
+
+FGameplayTag UAuraAbilitySystemComponent::GetAbilityTagFromSpec(const FGameplayAbilitySpec& AbilitySpec,
+	const UAbilityInfo* AbilityInfo)
+{
+	// 只取"第一个 Abilities.*"是不够的：像 Abilities.WalkingActivable 这类修饰性标签一旦排在
+	// 身份标签前面，就会把查表打穿（Icon 为空 -> UI 白块）。所以在有 AbilityInfo 的前提下，
+	// 优先返回"数据资产里真的存在的那一个"，找不到再退回老行为（第一个 Abilities.*）。
+	FGameplayTag FirstAbilitiesTag;
+	if (AbilitySpec.Ability)
+	{
+		for (const FGameplayTag& Tag : AbilitySpec.Ability->GetAssetTags())
+		{
+			if (!Tag.MatchesTag(FGameplayTag::RequestGameplayTag(FName("Abilities")))) continue;
+			
+			if (AbilityInfo && AbilityInfo->HasAbilityInfoForTag(Tag))
+			{
+				return Tag;
+			}
+			if (!FirstAbilitiesTag.IsValid())
+			{
+				FirstAbilitiesTag = Tag;
+			}
+		}
+	}
+	return FirstAbilitiesTag;
 }
 
 FGameplayTag UAuraAbilitySystemComponent::GetInputTagFromSpec(const FGameplayAbilitySpec& AbilitySpec)
@@ -412,7 +457,7 @@ void UAuraAbilitySystemComponent::EndComboAttackWindow()
 void UAuraAbilitySystemComponent::ResetComboAttackWindow()
 {
 	ComboAttackWindowDepth = 0;
-	bComboAttackInterruptible = false;
+	bComboAttackInterruptible = true;
 }
 
 bool UAuraAbilitySystemComponent::IsComboAttackWindowOpen() const
@@ -429,6 +474,8 @@ bool UAuraAbilitySystemComponent::IsComboAttackInterruptible() const
 {
 	return bComboAttackInterruptible;
 }
+
+
 
 void UAuraAbilitySystemComponent::BeginPlay()
 {

@@ -26,6 +26,8 @@ class AURA_API AAuraCharacterBase : public ACharacter, public IAbilitySystemInte
 public:
 	virtual void BeginPlay() override;
 	
+	virtual void OnMovementModeChanged(EMovementMode PrevMovementMode, uint8 PreviousCustomMode = 0) override;
+	
 	AAuraCharacterBase();
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 	UAttributeSet* GetAttributeSet() const { return AttributeSet; }
@@ -85,6 +87,8 @@ public:
 	virtual void SetMaster_Implementation(AActor* InMaster) override;
 	
 	virtual ECharacterClass GetCharacterClass_Implementation() override;
+	
+	virtual void SetCharacterMaxVelocity_Implementation(float InMaxVelocity) override;
 	/*
 	 * Combat Interface
 	 */

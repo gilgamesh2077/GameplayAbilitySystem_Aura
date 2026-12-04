@@ -117,9 +117,10 @@ void AAuraPlayerController::AbilityInputTagPressed(FGameplayTag InputTag)
 	bTargeting = PressHit.GetActor() != nullptr;
 	bIsEnemy = bTargeting && PressHit.GetActor()->Implements<UEnemyInterface>();
 	if (bShiftKeyDown || bIsEnemy || !InputTag.MatchesTagExact(FAuraGameplayTags::Get().InputTag_LMB))
-	{// 如果一直按住shift 或者是 敌人 直接判定为攻击
+	{// 如果一直按住shift 或者是 敌人 或者 不是鼠标左键 直接判定为攻击
+		if (!InputTag.MatchesTagExact(FAuraGameplayTags::Get().InputTag_Space))//如果不是space 则判定为攻击 阻止自动运动
 		bAutoRunning = false;
-		if ((bTargeting || bAttacking) && GetASC())
+		if ((InputTag.MatchesTagExact(FAuraGameplayTags::Get().InputTag_Space) || bTargeting || bAttacking) && GetASC())
 		{
 			GetASC()->AbilityInputTagPressed(InputTag);
 		}
@@ -130,7 +131,8 @@ void AAuraPlayerController::AbilityInputTagReleased(FGameplayTag InputTag)
 {
 	if (!InputTag.MatchesTagExact(FAuraGameplayTags::Get().InputTag_LMB))
 	{
-		if (GetASC() && CursorHit.bBlockingHit)
+		if (GetASC() && (CursorHit.bBlockingHit 
+			|| InputTag.MatchesTagExact(FAuraGameplayTags::Get().InputTag_Space)))
 		{
 			GetASC()->AbilityInputTagReleased(InputTag);
 		}
@@ -171,7 +173,14 @@ void AAuraPlayerController::AbilityInputTagReleased(FGameplayTag InputTag)
 				}
 				
 			}
-			UNiagaraFunctionLibrary::SpawnSystemAtLocation(this,ClickNiagaraSystem,CachedDestination);
+			if (GetASC())
+			{
+				if (!GetASC()->HasMatchingGameplayTag(FAuraGameplayTags::Get().Block_ClickNiagaraSystem))
+				{
+					UNiagaraFunctionLibrary::SpawnSystemAtLocation(this,ClickNiagaraSystem,CachedDestination);
+				}
+			}
+			
 		}
 		FollowTime = 0.f;
 		return;
@@ -189,7 +198,8 @@ void AAuraPlayerController::AbilityInputTagHeld(FGameplayTag InputTag)
 {
 	if (!InputTag.MatchesTagExact(FAuraGameplayTags::Get().InputTag_LMB))
 	{
-		if (GetASC() && CursorHit.bBlockingHit)
+		if (GetASC() && (CursorHit.bBlockingHit 
+			|| InputTag.MatchesTagExact(FAuraGameplayTags::Get().InputTag_Space)))
 		{
 			GetASC()->AbilityInputTagHeld(InputTag);
 		}

@@ -1,4 +1,4 @@
-﻿// See you in the battle
+// See you in the battle
 
 
 #include "AbilitySystem/Data/AbilityInfo.h"
@@ -18,4 +18,15 @@ FAuraAbilityInfo UAbilityInfo::FindAbilityInfoFromTag(const FGameplayTag& Abilit
 	}
 	
 	return FAuraAbilityInfo();
+}
+
+bool UAbilityInfo::HasAbilityInfoForTag(const FGameplayTag& AbilityTag) const
+{
+	if (!AbilityTag.IsValid()) return false;
+	
+	for (const FAuraAbilityInfo& Item : AbilityInformation)
+	{
+		if (Item.AbilityTag == AbilityTag) return true;
+	}
+	return false;
 }
