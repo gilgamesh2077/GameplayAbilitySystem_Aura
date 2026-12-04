@@ -12,6 +12,7 @@ NoteBook/
 Asset/
 UE_Import/
 .acl-recovery/
+Scripts/
 
 # VS - generated
 *.sln
