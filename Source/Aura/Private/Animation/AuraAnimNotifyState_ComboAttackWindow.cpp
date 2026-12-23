@@ -17,6 +17,10 @@ void UAuraAnimNotifyState_ComboAttackWindow::NotifyBegin(USkeletalMeshComponent*
 		UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(MeshComp->GetOwner())))
 	{
 		ASC->BeginComboAttackWindow();
+		FGameplayEventData Payload;
+		UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(
+			MeshComp->GetOwner(), FAuraGameplayTags::Get().Event_Montage_ComboWindowBegin, Payload);
+		
 	}
 }
 

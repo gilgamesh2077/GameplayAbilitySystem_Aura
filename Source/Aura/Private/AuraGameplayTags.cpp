@@ -141,6 +141,8 @@ void FAuraGameplayTags::InitializeNativeGameplayTags()
 	
 	GameplayTags.Combo = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Combo"),FString("Three-stage combo attack that movement can cancel"));
 	GameplayTags.Event_Montage_ComboWindowClosed = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Event.Montage.ComboWindowClosed"),FString("Combo attack window closed"));
+	GameplayTags.Event_Montage_ComboWindowBegin = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Event.Montage.ComboWindowBegin"),FString("Combo attack window Begin"));
+	GameplayTags.Event_Montage_Landed = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Event.Montage.Landed"),FString("Combo Landed"));
 	
 	// Block
 	GameplayTags.Block_ClickNiagaraSystem = UGameplayTagsManager::Get().AddNativeGameplayTag(FName("Block.ClickNiagaraSystem"),FString("Block.ClickNiagaraSystem"));

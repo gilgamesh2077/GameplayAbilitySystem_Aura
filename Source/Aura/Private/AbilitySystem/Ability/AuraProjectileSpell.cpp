@@ -6,7 +6,7 @@
 #include "AbilitySystem/AuraAbilitySystemComponent.h"
 #include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
-#include "AbilitySystem/TargetDataUnderMouse.h"
+#include "AbilitySystem/AsyncTasks/TargetDataUnderMouse.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -33,7 +33,7 @@ UAuraProjectileSpell::UAuraProjectileSpell()
 		{ TEXT("Attack2") },
 		{ TEXT("Attack3") }
 	};
-	MontageEventTag = FGameplayTag::RequestGameplayTag(FName("Event.Montage.FireBolt"), false);
+	MontageAttackEventTag = FGameplayTag::RequestGameplayTag(FName("Event.Montage.FireBolt"), false);
 
 	static ConstructorHelpers::FObjectFinder<UAnimMontage> AttackMontageAsset(TEXT("/Game/Phoebe/Animation/AM_Phoebe_Attack.AM_Phoebe_Attack"));
 	if (AttackMontageAsset.Succeeded())
@@ -175,20 +175,21 @@ void UAuraProjectileSpell::ActivateAbility(const FGameplayAbilitySpecHandle Hand
 	{
 		APC->bAttacking = true;
 	}
+	
 	if (UAuraAbilitySystemComponent* ASC = Cast<UAuraAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()))
 	{
 		ASC->ResetComboAttackWindow();
-		ASC->SetComboAttackInterruptible(false);
 	}
 	
+	bLanded = false;
 	RequestTargetData();
 	
 	MontageTask = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(
 		this, NAME_None, AttackMontage, AttackPlayRate, ComboSections[CurrentComboSectionIndex].SectionName, true, RootMotionTranslationScale);
-	MontageTask->OnCompleted.AddDynamic(this, &ThisClass::HandleMontageCompleted);
 	MontageTask->OnCancelled.AddDynamic(this, &ThisClass::HandleMontageCancelled);
+	MontageTask->OnCompleted.AddDynamic(this, &ThisClass::HandleMontageCompleted);
 	MontageTask->ReadyForActivation();
-	
+	// 开始监听鼠标输入数据
 	WaitForComboInput();
 
 	if (UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo())
@@ -201,17 +202,29 @@ void UAuraProjectileSpell::ActivateAbility(const FGameplayAbilitySpecHandle Hand
 		}
 	}
 
-	if (MontageEventTag.IsValid())
+	if (MontageAttackEventTag.IsValid())
 	{
-		MontageEventTask = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, MontageEventTag, nullptr, false, true);
-		MontageEventTask->EventReceived.AddDynamic(this, &ThisClass::HandleMontageEvent);
-		MontageEventTask->ReadyForActivation();
+		MontageAttackEventTask = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, MontageAttackEventTag, nullptr, false, true);
+		MontageAttackEventTask->EventReceived.AddDynamic(this, &ThisClass::HandleMontageAttackEvent);
+		MontageAttackEventTask->ReadyForActivation();
+	}
+	
+	if (MontageLandedEventTag.IsValid())
+	{
+		MontageLandedEventTask = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, MontageLandedEventTag, nullptr, false, true);
+		MontageLandedEventTask->EventReceived.AddDynamic(this, &ThisClass::HandleMontageLandedEvent);
+		MontageLandedEventTask->ReadyForActivation();
 	}
 
 	ComboWindowClosedTask = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(
 		this, FAuraGameplayTags::Get().Event_Montage_ComboWindowClosed, nullptr, false, true);
 	ComboWindowClosedTask->EventReceived.AddDynamic(this, &ThisClass::HandleComboWindowClosed);
 	ComboWindowClosedTask->ReadyForActivation();
+	
+	ComboWindowBeginTask = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(
+		this, FAuraGameplayTags::Get().Event_Montage_ComboWindowBegin, nullptr, false, true);
+	ComboWindowBeginTask->EventReceived.AddDynamic(this, &ThisClass::HandleComboWindowBegin);
+	ComboWindowBeginTask->ReadyForActivation();
 }
 
 
@@ -229,6 +242,7 @@ void UAuraProjectileSpell::EndAbility(const FGameplayAbilitySpecHandle Handle,
 	if (UAuraAbilitySystemComponent* ASC = Cast<UAuraAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()))
 	{
 		ASC->ResetComboAttackWindow();
+		ASC->SetComboAttackInterruptible(true);
 	}
 
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
@@ -248,7 +262,6 @@ void UAuraProjectileSpell::CancelAbility(const FGameplayAbilitySpecHandle Handle
 	Super::CancelAbility(Handle, ActorInfo, ActivationInfo, bReplicateCancelAbility);
 }
 
-
 bool UAuraProjectileSpell::QueueNextComboSection()
 {
 	if (QueuedComboSectionIndex != INDEX_NONE) return false;
@@ -258,27 +271,16 @@ bool UAuraProjectileSpell::QueueNextComboSection()
 		? GetAvatarActorFromActorInfo()->FindComponentByClass<USkeletalMeshComponent>()
 		: nullptr;
 	UAnimInstance* AnimInstance = Mesh ? Mesh->GetAnimInstance() : nullptr;
-	if (!AnimInstance || !IsComboAttackWindowOpen()) return false;
+	if (!AnimInstance || !bComboWindowOpen) return false;
 
 	const FName CurrentSection = ComboSections[CurrentComboSectionIndex].SectionName;
 	if (AnimInstance->Montage_GetCurrentSection(AttackMontage) != CurrentSection) return false;
-
+	
+	if (ProjectileTargetLocation == FVector()) return false;
+	
 	QueuedComboSectionIndex = CurrentComboSectionIndex + 1;
-	if (!ComboSections.IsValidIndex(QueuedComboSectionIndex))
-	{
-		QueuedComboSectionIndex = INDEX_NONE;
-		return false;
-	}
-	return true;
-}
 
-bool UAuraProjectileSpell::IsComboAttackWindowOpen() const
-{
-	if (const UAuraAbilitySystemComponent* ASC = Cast<UAuraAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()))
-	{
-		return ASC->IsComboAttackWindowOpen();
-	}
-	return false;
+	return true;
 }
 
 const FComboAttackSectionSettings* UAuraProjectileSpell::GetCurrentComboSectionSettings() const
@@ -331,11 +333,6 @@ void UAuraProjectileSpell::HandleTargetDataUnderMouse(const FGameplayAbilityTarg
 			ICombatInterface::Execute_UpdateFacingRotationFromLocation(GetAvatarActorFromActorInfo(),ProjectileTargetLocation);
 		}
 	}
-	else
-	{
-		HomingTarget = nullptr;
-		ProjectileTargetLocation = FVector();
-	}
 	
 	if (TargetDataUnderMouseTask)
 	{
@@ -345,60 +342,79 @@ void UAuraProjectileSpell::HandleTargetDataUnderMouse(const FGameplayAbilityTarg
 	bWaitingForTargetData = false;
 }
 
-void UAuraProjectileSpell::HandleMontageCompleted()
-{
-	// 蒙太奇自然播完（没有窗口可接续时走窗口关闭分支）：整段连击结束。
-	FinishComboChain();
-}
-
 void UAuraProjectileSpell::HandleMontageCancelled()
 {
 	EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, true);
 }
 
-void UAuraProjectileSpell::HandleMontageEvent(FGameplayEventData Payload)
+void UAuraProjectileSpell::HandleMontageCompleted()
 {
-	// 本段的火球已经出手：从这一刻起才允许用移动打断当前连击。
-	// 在此之前移动输入会被锁定，保证挥砍前摇不会被打断。
-	if (UAuraAbilitySystemComponent* ASC = Cast<UAuraAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()))
-	{
-		ASC->SetComboAttackInterruptible(true);
-	}
+	EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, true);
+}
 
-	if (ProjectileTargetLocation == FVector()) return;
+void UAuraProjectileSpell::HandleMontageAttackEvent(FGameplayEventData Payload)
+{
 	SpawnProjectiles(ProjectileTargetLocation ,FAuraGameplayTags::Get().CombatSocket_Weapon,HomingTarget);
+	ProjectileTargetLocation = FVector();
+}
+
+void UAuraProjectileSpell::HandleMontageLandedEvent(FGameplayEventData Payload)
+{
+	bLanded = true;
+	// 人物已经落地：从这一刻起才允许用移动打断当前连击。
+	// 在此之前移动输入会被锁定，保证挥砍前摇不会被打断。
+	UAuraAbilitySystemComponent* ASC = Cast<UAuraAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	if (!ASC) return;
+	ASC->SetComboAttackInterruptible(true);
+	
+	//连段之前窗口已经排上则立刻触发
+	if (QueuedComboSectionIndex == INDEX_NONE) return;
+	GoToNextComboSection(QueuedComboSectionIndex,ASC);
+}
+
+void UAuraProjectileSpell::GoToNextComboSection(const int32 NextComboSectionIndex, UAuraAbilitySystemComponent* ASC)
+{
+	if (!ASC || NextComboSectionIndex == INDEX_NONE) return;
+	if (ProjectileTargetLocation == FVector()) return;
+	if (!ComboSections.IsValidIndex(NextComboSectionIndex))
+	{
+		//已经是最后一段连击
+		//整段连击结束。
+		FinishComboChain();
+		return;
+	}
+	CurrentComboSectionIndex = NextComboSectionIndex;
+	QueuedComboSectionIndex = INDEX_NONE;
+	// 进入下一段后重新锁定移动，直到该段自己的火球出手。
+	ASC->SetComboAttackInterruptible(false);
+	bLanded = false;
+	ASC->CurrentMontageJumpToSection(ComboSections[CurrentComboSectionIndex].SectionName);
 }
 
 void UAuraProjectileSpell::HandleComboWindowClosed(FGameplayEventData Payload)
 {
-	const int32 NextComboSectionIndex = QueuedComboSectionIndex;
-	QueuedComboSectionIndex = INDEX_NONE;
-
-	if (!ComboSections.IsValidIndex(NextComboSectionIndex) || ProjectileTargetLocation == FVector() /* 窗口关闭后，鼠标数据没有有效目标 */)
+	bComboWindowOpen = false;
+	if (ProjectileTargetLocation == FVector() /* 窗口关闭后，鼠标数据没有有效目标 */)
 	{
-		// 没有接上下一段：连击到此为止，立刻进入冷却（冷却从这里开始计时，而不是等后摇播完）。
-		// 能力仍保持激活把收招播完：这段时间移动可以打断；若玩家在冷却结束后、
-		// 后摇还没播完时再次攻击，会由 bRetriggerInstancedAbility 结束本实例后重新开始。
-		CommitComboCooldownOnce();
-		return;
+		FinishComboChain();
 	}
+}
 
-	CurrentComboSectionIndex = NextComboSectionIndex;
-
-	if (UAuraAbilitySystemComponent* ASC = Cast<UAuraAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()))
-	{
-		// 进入下一段后重新锁定移动，直到该段自己的火球出手。
-		ASC->SetComboAttackInterruptible(false);
-		ASC->CurrentMontageJumpToSection(ComboSections[CurrentComboSectionIndex].SectionName);
-	}
+void UAuraProjectileSpell::HandleComboWindowBegin(FGameplayEventData Payload)
+{
+	bComboWindowOpen = true;
+	HomingTarget = nullptr;
+	ProjectileTargetLocation = FVector();
 }
 
 void UAuraProjectileSpell::ResetComboState()
 {
+	bLanded = true;
+	bComboWindowOpen = false;
 	bWaitingForTargetData = false;
 	CurrentComboSectionIndex = INDEX_NONE;
 	QueuedComboSectionIndex = INDEX_NONE;
-	bComboCooldownCommitted = false;
+	bComboCooldownCommitted = true;
 	ProjectileTargetLocation = FVector();
 	HomingTarget = nullptr;
 	if (ComboWindowClosedTask)
@@ -406,10 +422,20 @@ void UAuraProjectileSpell::ResetComboState()
 		ComboWindowClosedTask->EndTask();
 		ComboWindowClosedTask = nullptr;
 	}
-	if (MontageEventTask)
+	if (ComboWindowBeginTask)
 	{
-		MontageEventTask->EndTask();
-		MontageEventTask = nullptr;
+		ComboWindowBeginTask->EndTask();
+		ComboWindowBeginTask = nullptr;
+	}
+	if (MontageAttackEventTask)
+	{
+		MontageAttackEventTask->EndTask();
+		MontageAttackEventTask = nullptr;
+	}
+	if (MontageLandedEventTask)
+	{
+		MontageLandedEventTask->EndTask();
+		MontageLandedEventTask = nullptr;
 	}
 	if (MontageTask)
 	{
@@ -428,7 +454,6 @@ void UAuraProjectileSpell::ResetComboState()
 		ComboInputTask->EndTask();
 		ComboInputTask = nullptr;
 	}
-
 }
 
 void UAuraProjectileSpell::WaitForComboInput()
@@ -454,8 +479,10 @@ void UAuraProjectileSpell::HandleComboInputPressed(float TimeWaited)
 
 	// 只有连击窗口内的输入才会排队下一段；窗口外（前摇/后摇）的输入一律忽略。
 	// 后摇中的再次攻击由 ASC::AbilityInputTagPressed 走“重新激活”分支处理。
-	QueueNextComboSection();
+	
 	RequestTargetData();
+	UAuraAbilitySystemComponent* AuraASC = Cast<UAuraAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	if (QueueNextComboSection() && bLanded) GoToNextComboSection(QueuedComboSectionIndex,AuraASC);
 	
 	if (IsActive())
 	{
@@ -485,8 +512,4 @@ void UAuraProjectileSpell::FinishComboChain()
 
 	// 整段连击（Attack1/2/3）共享同一份冷却：窗口结束没接上时已经提交过，这里只做兜底。
 	CommitComboCooldownOnce();
-
-	// 结束能力：ResetComboState 会清理状态，蒙太奇由 Super::EndAbility 停止。
-	// 下一次攻击输入会重新 TryActivateAbility，届时才由 CanActivateAbility → CheckCooldown 拦截。
-	EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
 }

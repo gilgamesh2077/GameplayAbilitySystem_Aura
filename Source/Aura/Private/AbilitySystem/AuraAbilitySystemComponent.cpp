@@ -117,23 +117,23 @@ void UAuraAbilitySystemComponent::AbilityInputTagPressed(const FGameplayTag& Inp
 		// 连击已经判定结束（窗口关闭且没接上，冷却已开始）而后摇还没播完：按“重新激活”处理 ——
 		// bRetriggerInstancedAbility 会先结束旧实例再执行新技能；若冷却尚未结束，
 		// CanActivateAbility 会直接拒绝，旧实例与它的后摇都不受影响。
-		if ((IsCombo /*火球连击 代码写的技能兼容*/
-			&& (IsComboAttackWindowOpen() || !IsComboAttackInterruptible() || !AuraAbility || !AuraAbility->IsComboChainFinished()))
-			||/* GA蓝图技能 */ (!IsCombo && AbilitySpec.IsActive()))
+		
+		if (AuraAbility == nullptr) return;
+		if (!AuraAbility->IsActive() || 
+			IsCombo 
+			&& IsComboAttackInterruptible() && AuraAbility->IsComboChainFinished())
 		{
+			//连段已经结束，尝试激活下一个技能实例
+			//或者技能没有被激活
+			TryActivateAbility(AbilitySpec.Handle);
+		}
+		else
+		{
+			
 			InvokeReplicatedEvent(
 				EAbilityGenericReplicatedEvent::InputPressed,
 				AbilitySpec.Handle,
 				UAuraAbilitySystemLibrary::GetPredictionKeyFromSpec(AbilitySpec));
-		}
-		else
-		{
-			//连段已经结束，尝试激活下一个技能实例
-			// 普通蓝图技能，尝试激活
-			if (!AbilitySpec.IsActive())
-			{
-				TryActivateAbility(AbilitySpec.Handle);
-			}
 		}
 	}
 }
@@ -457,7 +457,7 @@ void UAuraAbilitySystemComponent::EndComboAttackWindow()
 void UAuraAbilitySystemComponent::ResetComboAttackWindow()
 {
 	ComboAttackWindowDepth = 0;
-	bComboAttackInterruptible = true;
+	bComboAttackInterruptible = false;
 }
 
 bool UAuraAbilitySystemComponent::IsComboAttackWindowOpen() const

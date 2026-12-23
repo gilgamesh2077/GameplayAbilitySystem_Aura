@@ -10,6 +10,7 @@
 #include "Camera/CameraComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "Net/UnrealNetwork.h"
 #include "Player/AuraPlayerController.h"
 #include "Player/AuraPlayerState.h"
 #include "UI/HUD/AuraHUD.h"
@@ -42,6 +43,19 @@ AAuraCharacter::AAuraCharacter()
 }
 
 
+
+void AAuraCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME_CONDITION(AAuraCharacter, BeamPrimaryTarget, COND_OwnerOnly);
+}
+
+void AAuraCharacter::SetBeamPrimaryTarget(AActor* Target)
+{
+	if (!HasAuthority() || BeamPrimaryTarget == Target) return;
+	BeamPrimaryTarget = Target;
+	ForceNetUpdate();
+}
 
 void AAuraCharacter::PossessedBy(AController* NewController)
 {

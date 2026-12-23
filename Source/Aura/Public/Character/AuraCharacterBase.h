@@ -89,6 +89,12 @@ public:
 	virtual ECharacterClass GetCharacterClass_Implementation() override;
 	
 	virtual void SetCharacterMaxVelocity_Implementation(float InMaxVelocity) override;
+	
+	virtual USkeletalMeshComponent* GetWeapon_Implementation() override;
+	
+	virtual FName GetElectrocuteSocketName_Implementation() override;
+	
+	virtual USkeletalMeshComponent* GetCharacterMeshComponent_Implementation() override;
 	/*
 	 * Combat Interface
 	 */
@@ -96,6 +102,9 @@ protected:
 	
 	UPROPERTY(EditAnywhere, BLueprintReadOnly ,Category = "Combat")
 	TObjectPtr<USkeletalMeshComponent> Weapon;
+	
+	UPROPERTY(EditAnywhere, Category = "Combat")
+	FName ElectrocuteSocketName;
 	
 	UPROPERTY(EditAnywhere, Category = "Combat")
 	FName WeaponTipSocketName;

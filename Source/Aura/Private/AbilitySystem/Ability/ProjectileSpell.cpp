@@ -49,6 +49,7 @@ void UProjectileSpell::SpawnProjectiles(FVector AimLocation, const struct FGamep
 {
 	if (!HasAuthority(&CurrentActivationInfo) || !ProjectileClass) return;
 	
+	HomingTarget = InHomingTarget;
 	AActor* AvatarActor = GetAvatarActorFromActorInfo();
 	if (!AvatarActor) return;
 
@@ -120,6 +121,4 @@ void UProjectileSpell::SpawnProjectiles(FVector AimLocation, const struct FGamep
 		
 		
 	}
-	// 生成完毕后，即将技能追踪目标清除
-	HomingTarget = nullptr;
 }

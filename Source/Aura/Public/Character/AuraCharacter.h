@@ -20,6 +20,10 @@ class AURA_API AAuraCharacter : public AAuraCharacterBase, public IPlayerInterfa
 	
 public:
 	AAuraCharacter();
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	void SetBeamPrimaryTarget(AActor* Target);
+	AActor* GetBeamPrimaryTarget() const { return BeamPrimaryTarget.Get(); }
 	
 
 	virtual void PossessedBy(AController* NewController) override;
@@ -67,4 +71,9 @@ protected:
 	
 	UFUNCTION(NetMulticast, Reliable)
 	void MulticastLevelUpParticles() const;
+
+private:
+	/** The enemy from which the server is currently branching the beam. */
+	UPROPERTY(Replicated)
+	TObjectPtr<AActor> BeamPrimaryTarget;
 };

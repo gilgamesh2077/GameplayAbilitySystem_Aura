@@ -135,6 +135,8 @@ public:
 	//combo
 	FGameplayTag Combo;
 	FGameplayTag Event_Montage_ComboWindowClosed;
+	FGameplayTag Event_Montage_ComboWindowBegin;
+	FGameplayTag Event_Montage_Landed;
 
 private:
 	

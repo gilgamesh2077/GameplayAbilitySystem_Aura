@@ -18,10 +18,13 @@ public:
 	FGameplayTag StartupInputTag;
 
 	/** 连段已判定结束、正在等待玩家重新激活（用于“旧实例还活着时按新输入重新开始”）。 */
-	virtual bool IsComboChainFinished() const { return false; }
+	bool IsComboChainFinished() const { return bComboCooldownCommitted; }
 	
 	virtual FString GetDescription(int32 Level);
 	virtual FString GetNextLevelDescription(int32 Level);
 	static FString GetLockedDescription(int32 Level);
+	
+	// 整段连击只提交一次冷却：窗口结束没接上 / 被取消 / 蒙太奇播完，先到者生效
+	bool bComboCooldownCommitted = true;
 };
 

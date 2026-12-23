@@ -11,6 +11,7 @@
 #include "Input/AuraInputComponent.h"
 #include "Interaction/EnemyInterface.h"
 #include "AbilitySystem/AuraAbilitySystemComponent.h"
+#include "Aura/Aura.h"
 #include "Components/SplineComponent.h"
 #include "GameFramework/Character.h"
 #include "UI/Widget/DamageTextComponent.h"
@@ -103,7 +104,7 @@ void AAuraPlayerController::AbilityInputTagPressed(FGameplayTag InputTag)
 	// 用一次新的射线，而不是上一帧缓存下来的 CursorHit：
 	// 鼠标指向地图外（没有 blocking hit）时，这次点击应当完全没有响应
 	FHitResult PressHit;
-	GetHitResultUnderCursor(ECC_Visibility,false,PressHit);
+	GetHitResultUnderCursor(ECC_Target,false,PressHit);
 	if (!PressHit.bBlockingHit)
 	{
 		// 必须把 bTargeting 清掉：Held 事件紧接着也会触发，
@@ -112,15 +113,16 @@ void AAuraPlayerController::AbilityInputTagPressed(FGameplayTag InputTag)
 		bTargeting = false;
 		bAutoRunning = false;
 		return;
+		
 	}
 		
 	bTargeting = PressHit.GetActor() != nullptr;
 	bIsEnemy = bTargeting && PressHit.GetActor()->Implements<UEnemyInterface>();
 	if (bShiftKeyDown || bIsEnemy || !InputTag.MatchesTagExact(FAuraGameplayTags::Get().InputTag_LMB))
-	{// 如果一直按住shift 或者是 敌人 或者 不是鼠标左键 直接判定为攻击
+	{// 如果一直按住shift 或者是 敌人 或者 不是鼠标左键 直接判定为技能释放
 		if (!InputTag.MatchesTagExact(FAuraGameplayTags::Get().InputTag_Space))//如果不是space 则判定为攻击 阻止自动运动
 		bAutoRunning = false;
-		if ((InputTag.MatchesTagExact(FAuraGameplayTags::Get().InputTag_Space) || bTargeting || bAttacking) && GetASC())
+		if (GetASC())
 		{
 			GetASC()->AbilityInputTagPressed(InputTag);
 		}
@@ -206,10 +208,11 @@ void AAuraPlayerController::AbilityInputTagHeld(FGameplayTag InputTag)
 		return ;
 	}
 	
-	// 鼠标没指向任何表面：不朝旧的 CachedDestination 移动
+	// 鼠标没指向任何表面
 	if (!CursorHit.bBlockingHit) return;
+	if (!CursorHit.GetActor()) return;
 	
-	if (bShiftKeyDown)// 持续攻击技能触发
+	if (bShiftKeyDown || CursorHit.GetActor()->Implements<UEnemyInterface>())// 技能触发
 	{
 		bAutoRunning = false;
 		if (GetASC())
@@ -319,7 +322,7 @@ void AAuraPlayerController::Move(const FInputActionValue& InputActionValue)
 void AAuraPlayerController::CancelComboAttackForMovement()
 {
 	UAuraAbilitySystemComponent* ASC = GetASC();
-	if (ASC)
+	if (ASC && ASC->IsComboAttackInterruptible())// 只有在可以打断的时候才可以通过移动打断
 	{
 		ASC->CancelComboAttackAbilities();
 	}

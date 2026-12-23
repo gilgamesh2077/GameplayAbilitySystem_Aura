@@ -242,6 +242,21 @@ void AAuraCharacterBase::SetCharacterMaxVelocity_Implementation(float InMaxVeloc
 	GetCharacterMovement()->MaxWalkSpeed = InMaxVelocity;
 }
 
+USkeletalMeshComponent* AAuraCharacterBase::GetWeapon_Implementation()
+{
+	return Weapon;
+}
+
+FName AAuraCharacterBase::GetElectrocuteSocketName_Implementation()
+{
+	return ElectrocuteSocketName;
+}
+
+USkeletalMeshComponent* AAuraCharacterBase::GetCharacterMeshComponent_Implementation()
+{
+	return GetMesh();
+}
+
 
 void AAuraCharacterBase::MulticastHandleDeath_Implementation(const FVector& Character_DeathImpulse , const FVector& Weapon_DeathImpulse)
 {

@@ -113,4 +113,13 @@ public:
 	
 	UFUNCTION(BlueprintImplementableEvent , BlueprintCallable)
 	void SetInShockLoop(bool InLoop);
+	
+	UFUNCTION(BlueprintNativeEvent, BlueprintCallable)
+	USkeletalMeshComponent* GetWeapon();
+	
+	UFUNCTION(BlueprintNativeEvent, BlueprintCallable)
+	FName GetElectrocuteSocketName();
+	
+	UFUNCTION(BlueprintNativeEvent, BlueprintCallable)
+	USkeletalMeshComponent* GetCharacterMeshComponent();
 };

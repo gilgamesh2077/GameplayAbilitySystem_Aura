@@ -104,5 +104,5 @@ public:
 
 private:
 	int32 ComboAttackWindowDepth = 0;
-	bool bComboAttackInterruptible = false;
+	bool bComboAttackInterruptible = true;
 };

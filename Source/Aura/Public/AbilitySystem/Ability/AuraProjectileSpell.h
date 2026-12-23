@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "ProjectileSpell.h"
+#include "AbilitySystem/AuraAbilitySystemComponent.h"
 #include "AuraProjectileSpell.generated.h"
 
 class UTargetDataUnderMouse;
@@ -37,11 +38,6 @@ public:
 	virtual FString GetDescription(int32 Level) override;
 	virtual FString GetNextLevelDescription(int32 Level) override;
 
-	// 连击窗口结束且没接上下一段时置为 true：冷却已开始，能力可能还在播后摇。
-	// ASC 用它决定“再次按键”是排队连击还是结束旧实例重新激活。
-	virtual bool IsComboChainFinished() const override { return bComboCooldownCommitted; }
-	
-	
 
 private:
 	
@@ -66,30 +62,44 @@ protected:
 	float RootMotionTranslationScale = 1.f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combo")
-	FGameplayTag MontageEventTag;
+	FGameplayTag MontageAttackEventTag;
 	
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combo")
+	FGameplayTag MontageLandedEventTag;
+	// 技能信息 
 	float GetManaCost(float InLevel = 1.f) const;
 	float GetCooldown(float InLevel = 1.f) const; 
 	
 	UFUNCTION()
 	void HandleTargetDataUnderMouse(const FGameplayAbilityTargetDataHandle& DataHandle);
 
+	// Montage
+
+	UFUNCTION()
+	void HandleMontageCancelled();
+	
 	UFUNCTION()
 	void HandleMontageCompleted();
 
 	UFUNCTION()
-	void HandleMontageCancelled();
+	void HandleMontageAttackEvent(FGameplayEventData Payload);
 
 	UFUNCTION()
-	void HandleMontageEvent(FGameplayEventData Payload);
-
+	void HandleMontageLandedEvent(FGameplayEventData Payload);
+	
+	// Combo Window
 	UFUNCTION()
 	void HandleComboWindowClosed(FGameplayEventData Payload);
+	
+	UFUNCTION()
+	void HandleComboWindowBegin(FGameplayEventData Payload);
 
+	// Combo Window End
+	
 	bool QueueNextComboSection();
+	void GoToNextComboSection(int32 NextComboSectionIndex, UAuraAbilitySystemComponent* ASC);
 	void FinishComboChain();
 	void CommitComboCooldownOnce();
-	bool IsComboAttackWindowOpen() const;
 	const FComboAttackSectionSettings* GetCurrentComboSectionSettings() const;
 	void ResetComboState();
 
@@ -100,10 +110,16 @@ protected:
 	TObjectPtr<UAbilityTask_PlayMontageAndWait> MontageTask;
 
 	UPROPERTY()
-	TObjectPtr<UAbilityTask_WaitGameplayEvent> MontageEventTask;
+	TObjectPtr<UAbilityTask_WaitGameplayEvent> MontageAttackEventTask;
+	
+	UPROPERTY()
+	TObjectPtr<UAbilityTask_WaitGameplayEvent> MontageLandedEventTask;
 
 	UPROPERTY()
 	TObjectPtr<UAbilityTask_WaitGameplayEvent> ComboWindowClosedTask;
+	
+	UPROPERTY()
+	TObjectPtr<UAbilityTask_WaitGameplayEvent> ComboWindowBeginTask;
 	
 	void WaitForComboInput();
 
@@ -115,10 +131,11 @@ protected:
 
 	int32 CurrentComboSectionIndex = INDEX_NONE;
 	int32 QueuedComboSectionIndex = INDEX_NONE;
-	// 整段连击只提交一次冷却：窗口结束没接上 / 被取消 / 蒙太奇播完，先到者生效
-	bool bComboCooldownCommitted = false;
+	
 	
 private:
 	FVector ProjectileTargetLocation;
 	bool bWaitingForTargetData = false;
+	bool bComboWindowOpen = false;
+	bool bLanded = true;
 };
