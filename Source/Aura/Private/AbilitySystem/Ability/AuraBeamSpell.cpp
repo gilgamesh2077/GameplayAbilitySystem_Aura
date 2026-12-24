@@ -10,9 +10,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Components/AudioComponent.h"
 #include "NiagaraComponent.h"
-#include "NiagaraSystem.h"
 #include "NiagaraFunctionLibrary.h"
-#include "Sound/SoundBase.h"
 #include "TimerManager.h"
 #include "GameplayCueFunctionLibrary.h"
 

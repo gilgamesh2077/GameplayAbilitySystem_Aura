@@ -14,6 +14,8 @@
 #include "Aura/Aura.h"
 #include "Components/SplineComponent.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/PlayerInput.h"
+#include "KeyState.h"
 #include "UI/Widget/DamageTextComponent.h"
 
 AAuraPlayerController::AAuraPlayerController()
@@ -99,8 +101,44 @@ void AAuraPlayerController::CursorTrace()
 	}
 }
 
+bool AAuraPlayerController::InputKey(const FInputKeyEventArgs& Params)
+{
+	const bool bHandled = Super::InputKey(Params);
+	if (Params.Event != IE_Released || !PlayerInput || !InputConfig) return bHandled;
+
+	// 同一帧按下又松开时，数字键的最终值为 0，Enhanced Input 可能跳过 Started。
+	const FKeyState* State = PlayerInput->GetKeyState(Params.Key);
+	if (!State || State->bDownPrevious || State->EventAccumulator[IE_Pressed].IsEmpty()
+		|| State->EventAccumulator[IE_Released].IsEmpty()) return bHandled;
+
+	auto* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer());
+	UAuraAbilitySystemComponent* ASC = GetASC();
+	if (!Subsystem || !ASC) return bHandled;
+	for (const FAuraInputAction& Action : InputConfig->AbilityInputAction)
+	{
+		if (!Action.InputAction || Action.InputTag.MatchesTagExact(FAuraGameplayTags::Get().InputTag_LMB)
+			|| !ASC->IsBeamInput(Action.InputTag)) continue;
+		if (!Subsystem->QueryKeysMappedToAction(Action.InputAction).Contains(Params.Key)) continue;
+
+		// 仅补一帧电束输入，下一帧自然触发 Completed，仍走正常的冷却和松键流程。
+		Subsystem->InjectInputForAction(Action.InputAction, FInputActionValue(true), {}, {});
+		return true;
+	}
+	return bHandled;
+}
+
 void AAuraPlayerController::AbilityInputTagPressed(FGameplayTag InputTag)
 {
+	// 电束由角色朝向瞄准。独立技能键不依赖鼠标命中，左键仍保留点地移动规则。
+	UAuraAbilitySystemComponent* ASC = GetASC();
+	const bool bLeftClick = InputTag.MatchesTagExact(FAuraGameplayTags::Get().InputTag_LMB);
+	if (!bLeftClick && ASC && ASC->IsBeamInput(InputTag))
+	{
+		bAutoRunning = false;
+		ASC->AbilityInputTagPressed(InputTag);
+		return;
+	}
+
 	// 用一次新的射线，而不是上一帧缓存下来的 CursorHit：
 	// 鼠标指向地图外（没有 blocking hit）时，这次点击应当完全没有响应
 	FHitResult PressHit;
@@ -118,13 +156,13 @@ void AAuraPlayerController::AbilityInputTagPressed(FGameplayTag InputTag)
 		
 	bTargeting = PressHit.GetActor() != nullptr;
 	bIsEnemy = bTargeting && PressHit.GetActor()->Implements<UEnemyInterface>();
-	if (bShiftKeyDown || bIsEnemy || !InputTag.MatchesTagExact(FAuraGameplayTags::Get().InputTag_LMB))
+	if (bShiftKeyDown || bIsEnemy || !bLeftClick)
 	{// 如果一直按住shift 或者是 敌人 或者 不是鼠标左键 直接判定为技能释放
 		if (!InputTag.MatchesTagExact(FAuraGameplayTags::Get().InputTag_Space))//如果不是space 则判定为攻击 阻止自动运动
 		bAutoRunning = false;
-		if (GetASC())
+		if (ASC)
 		{
-			GetASC()->AbilityInputTagPressed(InputTag);
+			ASC->AbilityInputTagPressed(InputTag);
 		}
 	}
 }
@@ -133,10 +171,12 @@ void AAuraPlayerController::AbilityInputTagReleased(FGameplayTag InputTag)
 {
 	if (!InputTag.MatchesTagExact(FAuraGameplayTags::Get().InputTag_LMB))
 	{
-		if (GetASC() && (CursorHit.bBlockingHit 
+		// 快速松键时 CursorHit 可能还没有刷新，移出地面后也要把松键送达。
+		UAuraAbilitySystemComponent* ASC = GetASC();
+		if (ASC && (CursorHit.bBlockingHit || ASC->IsBeamInput(InputTag)
 			|| InputTag.MatchesTagExact(FAuraGameplayTags::Get().InputTag_Space)))
 		{
-			GetASC()->AbilityInputTagReleased(InputTag);
+			ASC->AbilityInputTagReleased(InputTag);
 		}
 		return;
 	}

@@ -29,6 +29,7 @@ public:
 	AAuraPlayerController();
 	
 	virtual void PlayerTick(float DeltaTime);
+	virtual bool InputKey(const FInputKeyEventArgs& Params) override;
 	
 	UFUNCTION(Client , Reliable)
 	void ShowDamageNumber(float DamageAmount , ACharacter *TargetCharacter, bool bBlockedHit, bool bCriticalHit, bool bDebuff,const FGameplayTag& DamageType);

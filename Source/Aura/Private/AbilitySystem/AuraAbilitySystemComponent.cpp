@@ -77,6 +77,14 @@ void UAuraAbilitySystemComponent::AddCharacterPassiveAbilities(
 	}
 }
 
+bool UAuraAbilitySystemComponent::IsBeamInput(const FGameplayTag& InputTag) const
+{
+	return GetActivatableAbilities().ContainsByPredicate([&InputTag](const FGameplayAbilitySpec& Spec)
+	{
+		return Spec.GetDynamicSpecSourceTags().HasTagExact(InputTag) && Cast<UAuraBeamSpell>(Spec.Ability);
+	});
+}
+
 void UAuraAbilitySystemComponent::AbilityInputTagHeld(const FGameplayTag& InputTag)
 {
 	if (!InputTag.IsValid()) return;
