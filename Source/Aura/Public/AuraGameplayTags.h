@@ -103,6 +103,7 @@ public:
 	//Cooldown
 	FGameplayTag Cooldown_Summon;
 	FGameplayTag Cooldown_Fire_FireBolt;
+	FGameplayTag Cooldown_Lightning_Electrocute;
 	
 	//CombatSocket
 	FGameplayTag CombatSocket_Weapon;

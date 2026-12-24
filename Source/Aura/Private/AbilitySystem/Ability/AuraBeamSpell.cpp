@@ -10,8 +10,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "Components/AudioComponent.h"
 #include "NiagaraComponent.h"
-#include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
+#include "NiagaraFunctionLibrary.h"
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
 #include "GameplayCueFunctionLibrary.h"
@@ -26,7 +26,7 @@ namespace
 
 	bool IsBeamEnemy(AActor* Caster, AActor* Target)
 	{
-		return IsValid(Target) && Target != Caster && Target->Implements<UCombatInterface>()
+		return IsValid(Caster) && IsValid(Target) && Target != Caster && Target->Implements<UCombatInterface>()
 			&& !ICombatInterface::Execute_IsDead(Target)
 			&& UAuraAbilitySystemLibrary::IsNotFriend(Caster, Target);
 	}
@@ -64,10 +64,55 @@ void UAuraBeamSpell::StartBeamTracking()
 			LoopAudio = UGameplayStatics::SpawnSoundAttached(BeamLoopSound, OwnerCharacter->GetMesh(), Socket);
 		}
 	}
+	BeamStartTime = GetWorld()->GetTimeSeconds();
 	UpdateBeam();
 }
 
-static void LogBeamProbe(ACharacter*,AActor*,UNiagaraComponent*,FVector);
+void UAuraBeamSpell::RequestBeamRelease()
+{
+	// 松键可能早于起手蒙太奇的 OnCompleted，交给持续更新统一处理。
+	bReleaseRequested = true;
+}
+
+AActor* UAuraBeamSpell::GetBeamActor() const
+{
+	return IsBeamEnemy(OwnerCharacter, BeamHitActor) ? BeamHitActor.Get() : nullptr;
+}
+
+TArray<AActor*> UAuraBeamSpell::GetChainActors() const
+{
+	TArray<AActor*> Result;
+	AActor* Primary = GetBeamActor();
+	if (!Primary) return Result;
+
+	if (OwnerCharacter->HasAuthority())
+	{
+		if (ChainOrigin.Get() != Primary) return Result;
+		for (const auto& Pair : ChainCues)
+		{
+			if (IsBeamEnemy(OwnerCharacter, Pair.Key.Get())) Result.Add(Pair.Key.Get());
+		}
+	}
+	else if (const AAuraCharacter* Caster = Cast<AAuraCharacter>(OwnerCharacter))
+	{
+		// 本地已转向新敌人时，不把上一个主目标的分支带过来。
+		const auto& Targets = Caster->GetBeamTargets();
+		if (Targets.IsEmpty() || Targets[0] != Primary) return Result;
+		for (int32 Index = 1; Index < Targets.Num(); ++Index)
+		{
+			if (IsBeamEnemy(OwnerCharacter, Targets[Index])) Result.Add(Targets[Index]);
+		}
+	}
+	return Result;
+}
+
+TArray<AActor*> UAuraBeamSpell::GetLinkedEnemies() const
+{
+	TArray<AActor*> Result = GetChainActors();
+	if (AActor* Primary = GetBeamActor()) Result.Insert(Primary, 0);
+	return Result;
+}
+
 void UAuraBeamSpell::UpdateBeam()
 {
 	if (!IsActive() || !IsValid(OwnerCharacter))
@@ -76,21 +121,38 @@ void UAuraBeamSpell::UpdateBeam()
 		return;
 	}
 
+	const double Now = GetWorld()->GetTimeSeconds();
+	const bool bTimedOut = Now - BeamStartTime >= FMath::Max(0.1f, MaxBeamDuration);
+	if (bTimedOut || (bReleaseRequested && EarliestReleaseTime.IsSet() && Now >= EarliestReleaseTime.GetValue()))
+	{
+		// WaitInputRelease 已同步松键。预测技能两端各自计时，避免服务器先播完
+		// 起手时提前截断客户端的最短显示时间。外部打断仍走正常的同步取消。
+		if (GetNetExecutionPolicy() == EGameplayAbilityNetExecutionPolicy::LocalPredicted)
+		{
+			K2_EndAbilityLocally();
+		}
+		else
+		{
+			K2_EndAbility();
+		}
+		return;
+	}
+
 	AActor* PreviousHit = BeamHitActor.Get();
 	TracePrimaryBeam();
 	if (!IsActive()) return;
 	UpdatePrimaryBeamVisual(PreviousHit);
-	LogBeamProbe(OwnerCharacter,BeamHitActor,MainBeam.Get(),BeamEndLocation);
+
+	// Niagara 首次加载可能异步激活。最短显示从首次激活算，最长施法始终有硬上限。
+	if (!EarliestReleaseTime.IsSet() && (!MainBeam.IsValid() || MainBeam->IsActive()))
+	{
+		EarliestReleaseTime = Now + FMath::Max(0.1f, MinBeamDuration);
+	}
 
 	// Enemy ASCs replicate ShockLoop. Target selection must also run on a headless server.
 	if (OwnerCharacter->HasAuthority())
 	{
-		AActor* Primary = IsBeamEnemy(OwnerCharacter, BeamHitActor) ? BeamHitActor.Get() : nullptr;
-		if (AAuraCharacter* Caster = Cast<AAuraCharacter>(OwnerCharacter))
-		{
-			Caster->SetBeamPrimaryTarget(Primary);
-		}
-		RefreshChainTargets(Primary);
+		RefreshChainTargets(GetBeamActor());
 	}
 	BeamTimer = GetWorld()->GetTimerManager().SetTimerForNextTick(this, &UAuraBeamSpell::UpdateBeam);
 }
@@ -113,19 +175,14 @@ void UAuraBeamSpell::UpdatePrimaryBeamVisual(AActor* PreviousHit)
 
 void UAuraBeamSpell::RefreshChainTargets(AActor* Primary)
 {
-	if (ChainOrigin.IsStale() || ChainOrigin.Get() != Primary)
-	{
-		ClearChainTargets();
-		ChainOrigin = Primary;
-	}
-	//因为允许电束打在 null 上，且更新 ChainOrigin 合法，故这句 Primary 检测放这里合适。
-	if (!Primary) return;
-
 	TArray<AActor*> Targets;
-	FindChainTargets(Targets);
+	if (Primary) FindChainTargets(Primary, Targets);
+
+	const bool bOriginChanged = ChainOrigin.IsStale() || ChainOrigin.Get() != Primary;
+	ChainOrigin = Primary;
 	for (auto It = ChainCues.CreateIterator(); It; ++It)
 	{
-		if (!Targets.Contains(It.Key().Get())) //说明本轮扫描，该对象已经在索敌范围外
+		if (bOriginChanged || !Targets.Contains(It.Key().Get()))
 		{
 			if (AActor* Previous = It.Key().Get())
 			{
@@ -145,33 +202,28 @@ void UAuraBeamSpell::RefreshChainTargets(AActor* Primary)
 		Params.Instigator = OwnerCharacter;
 		UGameplayCueFunctionLibrary::AddGameplayCueOnActor(Target, ShockLoopTag(), Params);
 	}
-}
-
-void UAuraBeamSpell::ClearChainTargets()
-{
-	for (const auto& Pair : ChainCues)
+	if (AAuraCharacter* Caster = Cast<AAuraCharacter>(OwnerCharacter); IsValid(Caster))
 	{
-		if (AActor* Target = Pair.Key.Get())
-		{
-			UGameplayCueFunctionLibrary::RemoveGameplayCueOnActor(Target, ShockLoopTag(), Pair.Value);
-		}
+		Caster->SetBeamTargets(Primary, Targets);
 	}
-	ChainCues.Reset();
-	ChainOrigin.Reset();
 }
 
 void UAuraBeamSpell::StopBeam()
 {
-	if (AAuraCharacter* Caster = Cast<AAuraCharacter>(OwnerCharacter); IsValid(Caster) && Caster->HasAuthority())
+	if (ChainOrigin.IsValid() || ChainOrigin.IsStale() || !ChainCues.IsEmpty())
 	{
-		Caster->SetBeamPrimaryTarget(nullptr);
+		RefreshChainTargets(nullptr);
 	}
 	if (UWorld* World = GetWorld()) World->GetTimerManager().ClearTimer(BeamTimer);
 	if (LoopAudio.IsValid()) LoopAudio->FadeOut(0.3f, 0.f);
 	if (MainBeam.IsValid()) MainBeam->DestroyComponent();
-	ClearChainTargets();
 	MainBeam.Reset();
 	LoopAudio.Reset();
+	bReleaseRequested = false;
+	BeamStartTime = 0.0;
+	EarliestReleaseTime.Reset();
+	OwnerCharacter = nullptr;
+	BeamEndLocation = FVector::ZeroVector;
 	BeamHitActor = nullptr;
 }
 
@@ -182,13 +234,13 @@ void UAuraBeamSpell::EndAbility(const FGameplayAbilitySpecHandle Handle, const F
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }
 
-bool UAuraBeamSpell::PrepareBeamTrace  (FVector& OutStart)
+bool UAuraBeamSpell::PrepareBeamTrace(FVector& OutStart)
 {
-	/*这一步为准备重新做电束命中追踪，每次追踪前都应该进行一次运行，主要是设置扫描初始点，和结束点。*/
 	OwnerCharacter = CurrentActorInfo ? Cast<ACharacter>(CurrentActorInfo->AvatarActor.Get()) : nullptr;
 	BeamHitActor = nullptr;
 	BeamEndLocation = FVector::ZeroVector;
-	if (!IsValid(OwnerCharacter) || !OwnerCharacter->Implements<UCombatInterface>())
+	if (!IsValid(OwnerCharacter) || !OwnerCharacter->Implements<UCombatInterface>() ||
+		ICombatInterface::Execute_IsDead(OwnerCharacter))
 	{
 		return false;
 	}
@@ -229,56 +281,53 @@ void UAuraBeamSpell::TracePrimaryBeam()
 	// 客户端播放施法动画时插槽会抬高，专用服务器上的骨骼姿势也可能不同。
 	// 补充检测沿角色身体高度平移，起点和终点做相同偏移，避免扫过矮敌人的头顶。
 	// 主光束、射程和遮挡检测仍使用真实插槽位置。
+	constexpr float BeamRadius = 24.f;
 	const FVector BodyOffset = OwnerCharacter->GetActorLocation() - Start;
 	TArray<FHitResult> Pawns;
 	World->SweepMultiByObjectType(Pawns, Start + BodyOffset, BeamEndLocation + BodyOffset, FQuat::Identity,
-		FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeCapsule(24.f, 70.f), Query);
-	for (const FHitResult& PawnHit : Pawns)
+		FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeCapsule(BeamRadius, 70.f), Query);
+	const auto TrySelect = [&](AActor* Candidate)
 	{
-		AActor* Candidate = PawnHit.GetActor();
-		if (!IsBeamEnemy(OwnerCharacter, Candidate)) continue;
+		if (!IsBeamEnemy(OwnerCharacter, Candidate)) return false;
 		const FVector AimPoint = Candidate->GetActorLocation();
 		if (FVector::DotProduct(AimPoint - Start, End - Start) <= 0.0 ||
-			FVector::DistSquared(Start, AimPoint) > FMath::Square(MaxBeamRange)) continue;
+			FVector::DistSquared(Start, AimPoint) > FMath::Square(MaxBeamRange)) return false;
 		FHitResult Blocker;
 		if (World->LineTraceSingleByChannel(Blocker, Start, AimPoint, ECC_Visibility, Query)
-			&& Blocker.GetActor() != Candidate) continue;
+			&& Blocker.GetActor() != Candidate) return false;
 		BeamHitActor = Candidate;
 		BeamEndLocation = AimPoint;
-		return;
+		return true;
+	};
+
+	for (const FHitResult& PawnHit : Pawns)
+	{
+		if (TrySelect(PawnHit.GetActor())) return;
 	}
 
 	// 仅在本地打空时用服务器的连锁起点补偿位置同步差异。转身、超距或有遮挡时不吸附。
 	const AAuraCharacter* Caster = Cast<AAuraCharacter>(OwnerCharacter);
 	if (BeamHitActor || !Caster || Caster->HasAuthority()) return;
-	AActor* Confirmed = Caster->GetBeamPrimaryTarget();
-	if (!IsBeamEnemy(OwnerCharacter, Confirmed)) return;
-
+	const auto& Targets = Caster->GetBeamTargets();
+	if (Targets.IsEmpty() || !IsValid(Targets[0])) return;
+	AActor* Confirmed = Targets[0];
 	const FVector AimPoint = Confirmed->GetActorLocation();
-	const FVector ToTarget = AimPoint - Start;
-	if (ToTarget.SizeSquared() > FMath::Square(MaxBeamRange) ||
-		FVector::DotProduct(ToTarget, Caster->GetActorForwardVector()) <= 0.0) return;
-	const float Tolerance = Confirmed->GetSimpleCollisionRadius() + 24.f + 25.f;
+	const float Tolerance = Confirmed->GetSimpleCollisionRadius() + BeamRadius + 25.f;
 	const FVector Closest = FMath::ClosestPointOnSegment(AimPoint, Start + BodyOffset, End + BodyOffset);
-	if (FVector::DistSquared2D(AimPoint, Closest) > FMath::Square(Tolerance)) return;
-	FHitResult Blocker;
-	if (World->LineTraceSingleByChannel(Blocker, Start, AimPoint, ECC_Visibility, Query)
-		&& Blocker.GetActor() != Confirmed) return;
-	BeamHitActor = Confirmed;
-	BeamEndLocation = AimPoint;
+	if (FVector::DistSquared2D(AimPoint, Closest) <= FMath::Square(Tolerance)) TrySelect(Confirmed);
 }
 
-void UAuraBeamSpell::FindChainTargets(TArray<AActor*>& OutTargets) const
+void UAuraBeamSpell::FindChainTargets(AActor* Primary, TArray<AActor*>& OutTargets) const
 {
 	OutTargets.Reset();
-	if (!IsBeamEnemy(OwnerCharacter, BeamHitActor) || MaxNumShockTargets <= 0 || ChainRadius <= 0.f)
+	if (MaxNumShockTargets <= 0 || ChainRadius <= 0.f)
 	{
 		return;
 	}
 
 	TArray<AActor*> ActorsToIgnore;
 	ActorsToIgnore.Add(OwnerCharacter);
-	ActorsToIgnore.Add(BeamHitActor);
+	ActorsToIgnore.Add(Primary);
 
 	TArray<AActor*> OverlappingActors;
 	UAuraAbilitySystemLibrary::GetLivePlayersWithRadius(
@@ -286,38 +335,14 @@ void UAuraBeamSpell::FindChainTargets(TArray<AActor*>& OutTargets) const
 		OverlappingActors,
 		ActorsToIgnore,
 		ChainRadius,
-		BeamHitActor->GetActorLocation());
+		Primary->GetActorLocation());
 
-	OverlappingActors.RemoveAll([this](AActor* Target)
+	OverlappingActors.RemoveAll([this, Primary](AActor* Target)
 	{
 		return !IsBeamEnemy(OwnerCharacter, Target) ||
-			FVector::DistSquared(Target->GetActorLocation(), BeamHitActor->GetActorLocation()) > FMath::Square(ChainRadius);
+			FVector::DistSquared(Target->GetActorLocation(), Primary->GetActorLocation()) > FMath::Square(ChainRadius);
 	});
-	UAuraAbilitySystemLibrary::GetClosedTargets(MaxNumShockTargets, OverlappingActors, OutTargets, BeamHitActor->GetActorLocation());
+	
+	int32 ChainTargetsNum = FMath::Min(GetAbilityLevel(),MaxNumShockTargets);
+	UAuraAbilitySystemLibrary::GetClosedTargets(ChainTargetsNum, OverlappingActors, OutTargets, Primary->GetActorLocation());
 }
-
-#include "GameplayCueNotify_Actor.h"
-#include "NiagaraSystemInstanceController.h"
-#include "EngineUtils.h"
-#include "Character/AuraEnemy.h"
-static void LogBeamProbe(ACharacter* P,AActor* Hit,UNiagaraComponent* Fx,FVector Target)
-{
- auto* W=P->GetWorld();
- int Links=0;
- for(TActorIterator<AGameplayCueNotify_Actor> C(W);C;++C) if(C->GetName().Contains(TEXT("ShockLoop")) && C->IsActorTickEnabled()) ++Links;
- for(TActorIterator<AAuraEnemy> It(W);It;++It){
- if(!It->GetName().Contains(TEXT("WalkingProbe")) && !It->GetName().Contains(TEXT("Goblin_Spear")))continue;
- FVector D=It->GetActorLocation()-P->GetActorLocation();
- FVector S=P->GetMesh()->GetSocketLocation(TEXT("ElectrocuteSocket"));
- double MaxX=0;
- if(Fx && Fx->GetSystemInstanceController()){
- auto Box=Fx->GetSystemInstanceController()->GetLocalBounds().TransformBy(Fx->GetComponentTransform());
- MaxX=(Box.GetCenter()-P->GetActorLocation()).Size()*2;
- }
- UE_LOG(LogTemp,Display,TEXT("BTRACE %d %.3f %.1f %.1f %.1f %.1f %.1f %s"),int(W->GetNetMode()),W->GetTimeSeconds(),D.Dot(P->GetActorForwardVector()),D.Dot(P->GetActorRightVector()),double(Links),(Target-S).Size(),MaxX,*GetNameSafe(Hit));break;
- }
-}
-
-
-
-

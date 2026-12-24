@@ -22,8 +22,8 @@ public:
 	AAuraCharacter();
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
-	void SetBeamPrimaryTarget(AActor* Target);
-	AActor* GetBeamPrimaryTarget() const { return BeamPrimaryTarget.Get(); }
+	void SetBeamTargets(AActor* Primary, const TArray<AActor*>& Branches);
+	const TArray<TObjectPtr<AActor>>& GetBeamTargets() const { return BeamTargets; }
 	
 
 	virtual void PossessedBy(AController* NewController) override;
@@ -73,7 +73,7 @@ protected:
 	void MulticastLevelUpParticles() const;
 
 private:
-	/** The enemy from which the server is currently branching the beam. */
+	/** Owner-only snapshot. Index zero is the primary enemy, followed by chain targets. */
 	UPROPERTY(Replicated)
-	TObjectPtr<AActor> BeamPrimaryTarget;
+	TArray<TObjectPtr<AActor>> BeamTargets;
 };

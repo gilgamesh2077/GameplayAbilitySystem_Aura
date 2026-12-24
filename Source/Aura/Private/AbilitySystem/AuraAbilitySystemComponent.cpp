@@ -6,6 +6,7 @@
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AuraGameplayTags.h"
 #include "AbilitySystem/AuraAbilitySystemLibrary.h"
+#include "AbilitySystem/Ability/AuraBeamSpell.h"
 #include "AbilitySystem/Ability/AuraGameplayAbility.h"
 #include "AbilitySystem/Data/AbilityInfo.h"
 #include "Aura/AuraLogChannels.h"
@@ -84,7 +85,8 @@ void UAuraAbilitySystemComponent::AbilityInputTagHeld(const FGameplayTag& InputT
 	{
 		if (AbilitySpec.GetDynamicSpecSourceTags().HasTagExact(InputTag))
 		{
-			if (!AbilitySpec.IsActive())
+			// 电束到达时限后，持续按住不能在冷却结束时自动重放。
+			if (!AbilitySpec.IsActive() && !AbilitySpec.Ability->IsA<UAuraBeamSpell>())
 			{
 				TryActivateAbility(AbilitySpec.Handle);
 			}
@@ -105,6 +107,13 @@ void UAuraAbilitySystemComponent::AbilityInputTagPressed(const FGameplayTag& Inp
 		}
 		
 		AbilitySpecInputPressed(AbilitySpec);
+
+		// 按次实例化的电束在首次激活前没有实例，直接通过 Handle 启动。
+		if (AbilitySpec.Ability->IsA<UAuraBeamSpell>())
+		{
+			if (!AbilitySpec.IsActive()) TryActivateAbility(AbilitySpec.Handle);
+			continue;
+		}
 		
 		UAuraGameplayAbility* AuraAbility = nullptr;
 		bool IsCombo = false;

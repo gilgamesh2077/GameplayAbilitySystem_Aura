@@ -47,13 +47,27 @@ AAuraCharacter::AAuraCharacter()
 void AAuraCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	DOREPLIFETIME_CONDITION(AAuraCharacter, BeamPrimaryTarget, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(AAuraCharacter, BeamTargets, COND_OwnerOnly);
 }
 
-void AAuraCharacter::SetBeamPrimaryTarget(AActor* Target)
+void AAuraCharacter::SetBeamTargets(AActor* Primary, const TArray<AActor*>& Branches)
 {
-	if (!HasAuthority() || BeamPrimaryTarget == Target) return;
-	BeamPrimaryTarget = Target;
+	if (!HasAuthority()) return;
+	if (!Primary && BeamTargets.IsEmpty()) return;
+
+	// Distance changes can reorder the same branches without changing any links.
+	if (Primary && BeamTargets.Num() == Branches.Num() + 1 && BeamTargets[0] == Primary &&
+		!Branches.ContainsByPredicate([this](AActor* Target) { return !BeamTargets.Contains(Target); }))
+	{
+		return;
+	}
+
+	BeamTargets.Reset();
+	if (Primary)
+	{
+		BeamTargets.Add(Primary);
+		for (AActor* Target : Branches) BeamTargets.Add(Target);
+	}
 	ForceNetUpdate();
 }
 
