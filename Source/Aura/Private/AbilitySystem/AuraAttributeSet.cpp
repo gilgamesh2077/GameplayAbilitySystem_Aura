@@ -245,10 +245,13 @@ void UAuraAttributeSet::HandleIncomingDamage(const FEffectProperties& Props)
 		}
 		else
 		{
-			FGameplayTagContainer TagContainer;
-			TagContainer.AddTag(FAuraGameplayTags::Get().Abilities_HitReact);
-			const bool bActivated = Props.TargetAbilitySystemComponent->TryActivateAbilitiesByTag(TagContainer);
-			UE_LOG(LogAura, Warning, TEXT("[HitReact] TryActivate = %s"), bActivated ? TEXT("true") : TEXT("false"));
+			if (Props.TargetCharacter->Implements<UCombatInterface>() && !ICombatInterface::Execute_IsShocked(Props.TargetCharacter))
+			{
+				FGameplayTagContainer TagContainer;
+				TagContainer.AddTag(FAuraGameplayTags::Get().Abilities_HitReact);
+				const bool bActivated = Props.TargetAbilitySystemComponent->TryActivateAbilitiesByTag(TagContainer);
+				UE_LOG(LogAura, Warning, TEXT("[HitReact] TryActivate = %s"), bActivated ? TEXT("true") : TEXT("false"));
+			}
 			
 			if (UAuraAbilitySystemLibrary::IsSuccessfulDebuff(Props.EffectContextHandle))
 				HandleDebuff(Props);

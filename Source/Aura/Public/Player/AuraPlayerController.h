@@ -7,6 +7,7 @@
 #include "GameplayTagContainer.h"
 #include "AuraPlayerController.generated.h"
 
+class AMagicCircle;
 class UNiagaraSystem;
 class UDamageTextComponent;
 class UAuraAbilitySystemComponent;
@@ -33,6 +34,13 @@ public:
 	
 	UFUNCTION(Client , Reliable)
 	void ShowDamageNumber(float DamageAmount , ACharacter *TargetCharacter, bool bBlockedHit, bool bCriticalHit, bool bDebuff,const FGameplayTag& DamageType);
+	
+	UFUNCTION(BlueprintCallable)
+	void ShowMagicCircle(UMaterialInterface* DecalMaterial = nullptr);
+	
+	UFUNCTION(BlueprintCallable)
+	void HideMagicCircle();
+	bool GetMagicCircleHit(FHitResult& OutHit) const;
 	
 	UPROPERTY(BlueprintReadOnly)
 	TObjectPtr<UAuraAbilitySystemComponent> AuraAbilitySystemComponent;
@@ -94,8 +102,16 @@ private:
 	void AutoRun();
 	void CancelComboAttackForMovement();
 	
+	void UpdateMagicCircleLocation();
+	
 	UPROPERTY(EditDefaultsOnly)
 	TSubclassOf<UDamageTextComponent> DamageTextComponentClass;
+	
+	UPROPERTY(EditDefaultsOnly)
+	TSubclassOf<AMagicCircle> MagicCircleClass;
+	
+	UPROPERTY()
+	TObjectPtr<AMagicCircle> MagicCircle;
 public:
 	bool bAttacking =false;
 };

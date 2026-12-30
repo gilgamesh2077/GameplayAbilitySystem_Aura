@@ -51,6 +51,7 @@ private:
 	void UpdateBeam();
 	void RefreshChainTargets(AActor* Primary);
 	void StopBeam();
+	void DamageResolution();
 	FTimerHandle BeamTimer;
 	double BeamStartTime = 0.0;
 	TOptional<double> EarliestReleaseTime;

@@ -7,7 +7,6 @@
 #include "AbilitySystemComponent.h"
 #include "AuraAbilityTypes.h"
 #include "AuraGameplayTags.h"
-#include "NetworkMessage.h"
 #include "Kismet/GameplayStatics.h"
 #include "UI/WidgetController/AuraWidgetController.h"
 #include "Player/AuraPlayerState.h"
@@ -272,6 +271,42 @@ FVector UAuraAbilitySystemLibrary::GetKnockbackImpulse(const FGameplayEffectCont
 	return FVector::ZeroVector;
 }
 
+bool UAuraAbilitySystemLibrary::IsRadiusDamage(const FGameplayEffectContextHandle& EffectContextHandle)
+{
+	if (const FAuraGameplayEffectContext* AuraEffectContext = static_cast<const FAuraGameplayEffectContext*>(EffectContextHandle.Get()))
+	{
+		return AuraEffectContext->IsRadiusDamage();
+	}
+	return false;
+}
+
+float UAuraAbilitySystemLibrary::GetRadiusDamageInnerRadius(const FGameplayEffectContextHandle& EffectContextHandle)
+{
+	if (const FAuraGameplayEffectContext* AuraEffectContext = static_cast<const FAuraGameplayEffectContext*>(EffectContextHandle.Get()))
+	{
+		return AuraEffectContext->GetRadiusDamageInnerRadius();
+	}
+	return 0.f;
+}
+
+float UAuraAbilitySystemLibrary::GetRadiusDamageOuterRadius(const FGameplayEffectContextHandle& EffectContextHandle)
+{
+	if (const FAuraGameplayEffectContext* AuraEffectContext = static_cast<const FAuraGameplayEffectContext*>(EffectContextHandle.Get()))
+	{
+		return AuraEffectContext->GetRadiusDamageOuterRadius();
+	}
+	return 0.f;
+}
+
+FVector UAuraAbilitySystemLibrary::GetRadiusDamageOrigin(const FGameplayEffectContextHandle& EffectContextHandle)
+{
+	if (const FAuraGameplayEffectContext* AuraEffectContext = static_cast<const FAuraGameplayEffectContext*>(EffectContextHandle.Get()))
+	{
+		return AuraEffectContext->GetRadiusDamageOrigin();
+	}
+	return FVector();
+}
+
 void UAuraAbilitySystemLibrary::SetIsBlockedHit(FGameplayEffectContextHandle& EffectContextHandle, bool bInIsBlockedHit)
 {
 	if (FAuraGameplayEffectContext* AuraEffectContext = static_cast<FAuraGameplayEffectContext*>(EffectContextHandle.Get()))
@@ -341,6 +376,42 @@ void UAuraAbilitySystemLibrary::SetKnockbackImpulse(FGameplayEffectContextHandle
 	}
 }
 
+void UAuraAbilitySystemLibrary::SetIsRadiusDamage(FGameplayEffectContextHandle& EffectContextHandle,
+	const bool bInIsRadiusDamage)
+{
+	if (FAuraGameplayEffectContext* AuraEffectContext = static_cast<FAuraGameplayEffectContext*>(EffectContextHandle.Get()))
+	{
+		AuraEffectContext->SetIsRadiusDamage(bInIsRadiusDamage);
+	}
+}
+
+void UAuraAbilitySystemLibrary::SetRadiusDamageInnerRadius(FGameplayEffectContextHandle& EffectContextHandle,
+	const float InInnerRadius)
+{
+	if (FAuraGameplayEffectContext* AuraEffectContext = static_cast<FAuraGameplayEffectContext*>(EffectContextHandle.Get()))
+	{
+		AuraEffectContext->SetRadiusDamageInnerRadius(InInnerRadius);
+	}
+}
+
+void UAuraAbilitySystemLibrary::SetRadiusDamageOuterRadius(FGameplayEffectContextHandle& EffectContextHandle,
+	const float InOuterRadius)
+{
+	if (FAuraGameplayEffectContext* AuraEffectContext = static_cast<FAuraGameplayEffectContext*>(EffectContextHandle.Get()))
+	{
+		AuraEffectContext->SetRadiusDamageOuterRadius(InOuterRadius);
+	}
+}
+
+void UAuraAbilitySystemLibrary::SetRadiusDamageOrigin(FGameplayEffectContextHandle& EffectContextHandle,
+	const FVector& InOrigin)
+{
+	if (FAuraGameplayEffectContext* AuraEffectContext = static_cast<FAuraGameplayEffectContext*>(EffectContextHandle.Get()))
+	{
+		AuraEffectContext->SetRadiusDamageOrigin(InOrigin);
+	}
+}
+
 void UAuraAbilitySystemLibrary::GetLivePlayersWithRadius(const UObject* WorldContextObject,
                                                          TArray<AActor*>& OutOverlappingActors, const TArray<AActor*>& ActorsToIgnore, float Radius,
                                                          const FVector& SphereLocation)
@@ -348,9 +419,10 @@ void UAuraAbilitySystemLibrary::GetLivePlayersWithRadius(const UObject* WorldCon
 	FCollisionQueryParams SphereParams;
 	SphereParams.AddIgnoredActors(ActorsToIgnore);
 	
-	TArray<FOverlapResult> Overlaps;
+	
 	if (const UWorld* World = GEngine-> GetWorldFromContextObject(WorldContextObject,EGetWorldErrorMode::LogAndReturnNull))
 	{
+		TArray<FOverlapResult> Overlaps;
 		World->OverlapMultiByObjectType(Overlaps,SphereLocation,FQuat::Identity,FCollisionObjectQueryParams(FCollisionObjectQueryParams::InitType::AllDynamicObjects),FCollisionShape::MakeSphere(Radius),SphereParams);
 		
 		for (FOverlapResult& Overlap: Overlaps)
@@ -424,6 +496,11 @@ FGameplayEffectContextHandle UAuraAbilitySystemLibrary::ApplyDamageEffect(const 
 	SetCharacter_DeathImpulse(EffectContextHandle,DamageEffectParams.Character_DeathImpulse);
 	SetWeapon_DeathImpulse(EffectContextHandle,DamageEffectParams.Weapon_DeathImpulse);
 	SetKnockbackImpulse(EffectContextHandle,DamageEffectParams.KnockbackImpulse);
+	SetIsRadiusDamage(EffectContextHandle,DamageEffectParams.bIsRadiusDamage);
+	SetRadiusDamageInnerRadius(EffectContextHandle,DamageEffectParams.RadiusDamageInnerRadius);
+	SetRadiusDamageOuterRadius(EffectContextHandle,DamageEffectParams.RadiusDamageOuterRadius);
+	SetRadiusDamageOrigin(EffectContextHandle,DamageEffectParams.RadiusDamageOrigin);
+	
 	const FGameplayEffectSpecHandle SpecHandle = DamageEffectParams.SourceAbilitySystemComponent->MakeOutgoingSpec(DamageEffectParams.DamageGameplayEffectClass,DamageEffectParams.AbilityLevel,EffectContextHandle);
 	
 	UAbilitySystemBlueprintLibrary::AssignTagSetByCallerMagnitude(SpecHandle,DamageEffectParams.DamageType,DamageEffectParams.BaseDamage);

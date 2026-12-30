@@ -5,7 +5,7 @@
 #include "CoreMinimal.h"
 #include "ProjectileSpell.h"
 #include "AbilitySystem/AuraAbilitySystemComponent.h"
-#include "AuraProjectileSpell.generated.h"
+#include "AuraFireBolt.generated.h"
 
 class UTargetDataUnderMouse;
 class AAuraProjectile;
@@ -26,12 +26,12 @@ struct FComboAttackSectionSettings
 };
 
 UCLASS()
-class AURA_API UAuraProjectileSpell : public UProjectileSpell
+class AURA_API UAuraFireBolt : public UProjectileSpell
 {
 	GENERATED_BODY()
 
 public:
-	UAuraProjectileSpell();
+	UAuraFireBolt();
 	
 	void RequestTargetData();
 	
@@ -66,9 +66,7 @@ protected:
 	
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combo")
 	FGameplayTag MontageLandedEventTag;
-	// 技能信息 
-	float GetManaCost(float InLevel = 1.f) const;
-	float GetCooldown(float InLevel = 1.f) const; 
+	
 	
 	UFUNCTION()
 	void HandleTargetDataUnderMouse(const FGameplayAbilityTargetDataHandle& DataHandle);

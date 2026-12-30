@@ -71,14 +71,15 @@ public:
 	bool bAttacking = false;
 	
 	
-	UPROPERTY(EditAnywhere, BlueprintReadOnly ,Category = "Combat")
-	float BaseWalkSpeed = 250.f;
-	
 	UPROPERTY(EditAnywhere,BlueprintReadOnly ,Category = "Combat")
 	float LifeSpan = 5.f;
 	
 	UPROPERTY(Replicated,BlueprintReadOnly ,Category = "Combat")
 	TObjectPtr<AActor> CombatTarget;
+	
+	virtual void StunTagChanged(const FGameplayTag CallbackTag, int32 NewCount) override;
+	
+	virtual void SetIsShocked_Implementation(bool InIsShocked) override;
 protected:
 	
 	/* 返回敌人当前应朝向的目标（优先黑名单 TargetToFollow，回退到 CombatTarget） */

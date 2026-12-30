@@ -57,6 +57,17 @@ struct FDamageEffectParams
 	UPROPERTY()
 	FVector KnockbackImpulse = FVector::ZeroVector;
 	
+	UPROPERTY(BlueprintReadWrite)
+	bool bIsRadiusDamage = false;
+	
+	UPROPERTY(BlueprintReadWrite)
+	float RadiusDamageInnerRadius = 0.f;
+	
+	UPROPERTY(BlueprintReadWrite)
+	float RadiusDamageOuterRadius = 0.f;
+	
+	UPROPERTY(BlueprintReadWrite)
+	FVector RadiusDamageOrigin = FVector::ZeroVector;
 };
 
 
@@ -75,8 +86,10 @@ public:
 	FVector GetCharacter_DeathImpulse() const {return Character_DeathImpulse;}
 	FVector GetWeapon_DeathImpulse() const {return Weapon_DeathImpulse;}
 	FVector GetKnockbackImpulse() const {return KnockbackImpulse;}
-
-	
+	bool IsRadiusDamage() const {return bIsRadiusDamage;}
+	float GetRadiusDamageInnerRadius() const {return RadiusDamageInnerRadius;}
+	float GetRadiusDamageOuterRadius() const {return RadiusDamageOuterRadius;}
+	FVector GetRadiusDamageOrigin() const {return RadiusDamageOrigin;}
 	
 	void SetIsCriticalHit(bool b) { bIsCriticalHit = b; }
 	void SetIsBlockedHit(bool b) { bIsBlockedHit = b; }
@@ -92,8 +105,11 @@ public:
 		}
 		*DamageType = InDamageType;
 	}
-	
 	void SetKnockbackImpulse(const FVector& InImpulse) { KnockbackImpulse = InImpulse;}
+	void SetIsRadiusDamage(bool bInIsRadiusDamage) {bIsRadiusDamage = bInIsRadiusDamage;}
+	void SetRadiusDamageInnerRadius(float InRadiusDamageInnerRadius) {RadiusDamageInnerRadius = InRadiusDamageInnerRadius;}
+	void SetRadiusDamageOuterRadius(float InRadiusDamageOuterRadius) {RadiusDamageOuterRadius = InRadiusDamageOuterRadius;}
+	void SetRadiusDamageOrigin(const FVector& InRadiusDamageOrigin) {RadiusDamageOrigin = InRadiusDamageOrigin;}
 	
 	virtual UScriptStruct* GetScriptStruct() const override
 	{
@@ -143,6 +159,18 @@ protected:
 	
 	UPROPERTY()
 	FVector Weapon_DeathImpulse = FVector::ZeroVector;
+	
+	UPROPERTY()
+	bool bIsRadiusDamage = false;
+	
+	UPROPERTY()
+	float RadiusDamageInnerRadius = 0.f;
+	
+	UPROPERTY()
+	float RadiusDamageOuterRadius = 0.f;
+	
+	UPROPERTY()
+	FVector RadiusDamageOrigin = FVector::ZeroVector;
 };
 
 template<>

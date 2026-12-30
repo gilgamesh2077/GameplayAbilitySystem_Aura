@@ -1,6 +1,6 @@
 // See you in the battle
 
-#include "AbilitySystem/Ability/AuraProjectileSpell.h"
+#include "AbilitySystem/Ability/AuraFireBolt.h"
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AuraGameplayTags.h"
 #include "AbilitySystem/AuraAbilitySystemComponent.h"
@@ -18,7 +18,7 @@
 #include "Abilities/Tasks/AbilityTask_WaitInputPress.h"
 #include "AbilitySystem/AuraAttributeSet.h"
 
-UAuraProjectileSpell::UAuraProjectileSpell()
+UAuraFireBolt::UAuraFireBolt()
 {
 	InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
 
@@ -42,18 +42,18 @@ UAuraProjectileSpell::UAuraProjectileSpell()
 	}
 }
 
-void UAuraProjectileSpell::RequestTargetData()
+void UAuraFireBolt::RequestTargetData()
 {
 	if (bWaitingForTargetData)return;
 	bWaitingForTargetData = true;
 	TargetDataUnderMouseTask = UTargetDataUnderMouse::CreateTargetDataUnderMouse(this);
-	TargetDataUnderMouseTask->ValidData.AddDynamic(this,&ThisClass::UAuraProjectileSpell::HandleTargetDataUnderMouse); 
+	TargetDataUnderMouseTask->ValidData.AddDynamic(this,&ThisClass::UAuraFireBolt::HandleTargetDataUnderMouse); 
 	TargetDataUnderMouseTask->ReadyForActivation();
 }
 
-FString UAuraProjectileSpell::GetDescription(int32 Level)
+FString UAuraFireBolt::GetDescription(int32 Level)
 {
-	const int32 ScaleDamage = Damage.GetValueAtLevel(Level);
+	const float ScaleDamage = Damage.GetValueAtLevel(Level);
 	const float ManaCost = GetManaCost(Level);
 	const float Cooldown = GetCooldown(Level);
 	
@@ -69,7 +69,7 @@ FString UAuraProjectileSpell::GetDescription(int32 Level)
 			//Damage
 			"<Default>Launches a bolt of fire, "
 			"exploding on impact and dealing: </>"
-			"<Damage>%d</><Default> fire damage with "
+			"<Damage>%.1f</><Default> fire damage with "
 			"a chance to burn</>\n\n"
 			//Cooldown
 			"<Small>Cooldown: </><Cooldown>%.1f</>\n"
@@ -92,7 +92,7 @@ FString UAuraProjectileSpell::GetDescription(int32 Level)
 			//Damage
 			"<Default>Launches %d bolts of fire,"
 			" exploding on impact and dealing: </>:"
-			"<Damage>%d</><Default> fire damage with"
+			"<Damage>%.1f</><Default> fire damage with"
 			" a chance to burn</>\n\n"
 			//Cooldown
 			"<Small>Cooldown: </><Cooldown>%.1f</>\n"
@@ -105,15 +105,15 @@ FString UAuraProjectileSpell::GetDescription(int32 Level)
 	}
 }
 
-FString UAuraProjectileSpell::GetNextLevelDescription(int32 Level)
+FString UAuraFireBolt::GetNextLevelDescription(int32 Level)
 {
-	const int32 ScaleDamage = Damage.GetValueAtLevel(Level+1);
+	const float ScaleDamage = Damage.GetValueAtLevel(Level+1);
 	const float NextLevelManaCost = GetManaCost(Level+1);
 	const float NextLevelCooldown = GetCooldown(Level+1);
 	
 	return FString::Printf(TEXT(
 		//Title
-		"<Title>Next Level</>\n\n"
+		"<Title>NEXT LEVEL:</>\n\n"
 		//Level
 		"<Small>Level:</><Level>%d</>\n"
 		//ManaCost
@@ -121,7 +121,7 @@ FString UAuraProjectileSpell::GetNextLevelDescription(int32 Level)
 		//Damage
 		"<Default>Launches %d bolts of fire,"
 		" exploding on impact and dealing: </>"
-		"<Damage>%d</><Default> fire damage with"
+		"<Damage>%.1f</><Default> fire damage with"
 		" a chance to burn</>\n\n"
 		//Cooldown
 		"<Small>Cooldown: </><Cooldown>%.1f</>\n"
@@ -131,12 +131,10 @@ FString UAuraProjectileSpell::GetNextLevelDescription(int32 Level)
 		FMath::Min(Level+1 , MaxNumProjectiles),
 		ScaleDamage,
 		NextLevelCooldown);
-	
-	
 }
 
 
-void UAuraProjectileSpell::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
+void UAuraFireBolt::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
                                            const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo,
                                            const FGameplayEventData* TriggerEventData)
 {
@@ -229,7 +227,7 @@ void UAuraProjectileSpell::ActivateAbility(const FGameplayAbilitySpecHandle Hand
 
 
 
-void UAuraProjectileSpell::EndAbility(const FGameplayAbilitySpecHandle Handle,
+void UAuraFireBolt::EndAbility(const FGameplayAbilitySpecHandle Handle,
                                       const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo,
                                       bool bReplicateEndAbility, bool bWasCancelled)
 {
@@ -248,7 +246,7 @@ void UAuraProjectileSpell::EndAbility(const FGameplayAbilitySpecHandle Handle,
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }
 
-void UAuraProjectileSpell::CancelAbility(const FGameplayAbilitySpecHandle Handle,
+void UAuraFireBolt::CancelAbility(const FGameplayAbilitySpecHandle Handle,
                                          const FGameplayAbilityActorInfo* ActorInfo,
                                          const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateCancelAbility)
 {
@@ -262,7 +260,7 @@ void UAuraProjectileSpell::CancelAbility(const FGameplayAbilitySpecHandle Handle
 	Super::CancelAbility(Handle, ActorInfo, ActivationInfo, bReplicateCancelAbility);
 }
 
-bool UAuraProjectileSpell::QueueNextComboSection()
+bool UAuraFireBolt::QueueNextComboSection()
 {
 	if (QueuedComboSectionIndex != INDEX_NONE) return false;
 	if (!IsActive() || CurrentComboSectionIndex == INDEX_NONE ) return false;
@@ -283,40 +281,13 @@ bool UAuraProjectileSpell::QueueNextComboSection()
 	return true;
 }
 
-const FComboAttackSectionSettings* UAuraProjectileSpell::GetCurrentComboSectionSettings() const
+const FComboAttackSectionSettings* UAuraFireBolt::GetCurrentComboSectionSettings() const
 {
 	return ComboSections.IsValidIndex(CurrentComboSectionIndex) ? &ComboSections[CurrentComboSectionIndex] : nullptr;
 }
 
 
-float UAuraProjectileSpell::GetManaCost(float InLevel) const 
-{
-	float ManaCost = 0.f;
-	if (const UGameplayEffect* CostEffect = GetCostGameplayEffect())
-	{
-		for (FGameplayModifierInfo Mod : CostEffect->Modifiers)
-		{
-			if (Mod.Attribute == UAuraAttributeSet::GetManaAttribute())
-			{
-				Mod.ModifierMagnitude.GetStaticMagnitudeIfPossible(InLevel,ManaCost);
-				break;
-			}
-		}
-	}
-	return ManaCost;
-}
-
-float UAuraProjectileSpell::GetCooldown(float InLevel) const
-{
-	float Cooldown = 0.f;
-	if (const UGameplayEffect* CooldownEffect = GetCooldownGameplayEffect())
-	{
-		CooldownEffect->DurationMagnitude.GetStaticMagnitudeIfPossible(InLevel,Cooldown);
-	}
-	return Cooldown;
-}
-
-void UAuraProjectileSpell::HandleTargetDataUnderMouse(const FGameplayAbilityTargetDataHandle& DataHandle)
+void UAuraFireBolt::HandleTargetDataUnderMouse(const FGameplayAbilityTargetDataHandle& DataHandle)
 {
 	HomingTarget = nullptr;
 	ProjectileTargetLocation = FVector();
@@ -342,23 +313,23 @@ void UAuraProjectileSpell::HandleTargetDataUnderMouse(const FGameplayAbilityTarg
 	bWaitingForTargetData = false;
 }
 
-void UAuraProjectileSpell::HandleMontageCancelled()
+void UAuraFireBolt::HandleMontageCancelled()
 {
 	EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, true);
 }
 
-void UAuraProjectileSpell::HandleMontageCompleted()
+void UAuraFireBolt::HandleMontageCompleted()
 {
 	EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, true);
 }
 
-void UAuraProjectileSpell::HandleMontageAttackEvent(FGameplayEventData Payload)
+void UAuraFireBolt::HandleMontageAttackEvent(FGameplayEventData Payload)
 {
 	SpawnProjectiles(ProjectileTargetLocation ,FAuraGameplayTags::Get().CombatSocket_Weapon,HomingTarget);
 	ProjectileTargetLocation = FVector();
 }
 
-void UAuraProjectileSpell::HandleMontageLandedEvent(FGameplayEventData Payload)
+void UAuraFireBolt::HandleMontageLandedEvent(FGameplayEventData Payload)
 {
 	bLanded = true;
 	// 人物已经落地：从这一刻起才允许用移动打断当前连击。
@@ -372,7 +343,7 @@ void UAuraProjectileSpell::HandleMontageLandedEvent(FGameplayEventData Payload)
 	GoToNextComboSection(QueuedComboSectionIndex,ASC);
 }
 
-void UAuraProjectileSpell::GoToNextComboSection(const int32 NextComboSectionIndex, UAuraAbilitySystemComponent* ASC)
+void UAuraFireBolt::GoToNextComboSection(const int32 NextComboSectionIndex, UAuraAbilitySystemComponent* ASC)
 {
 	if (!ASC || NextComboSectionIndex == INDEX_NONE) return;
 	if (ProjectileTargetLocation == FVector()) return;
@@ -391,7 +362,7 @@ void UAuraProjectileSpell::GoToNextComboSection(const int32 NextComboSectionInde
 	ASC->CurrentMontageJumpToSection(ComboSections[CurrentComboSectionIndex].SectionName);
 }
 
-void UAuraProjectileSpell::HandleComboWindowClosed(FGameplayEventData Payload)
+void UAuraFireBolt::HandleComboWindowClosed(FGameplayEventData Payload)
 {
 	bComboWindowOpen = false;
 	if (ProjectileTargetLocation == FVector() /* 窗口关闭后，鼠标数据没有有效目标 */)
@@ -400,14 +371,14 @@ void UAuraProjectileSpell::HandleComboWindowClosed(FGameplayEventData Payload)
 	}
 }
 
-void UAuraProjectileSpell::HandleComboWindowBegin(FGameplayEventData Payload)
+void UAuraFireBolt::HandleComboWindowBegin(FGameplayEventData Payload)
 {
 	bComboWindowOpen = true;
 	HomingTarget = nullptr;
 	ProjectileTargetLocation = FVector();
 }
 
-void UAuraProjectileSpell::ResetComboState()
+void UAuraFireBolt::ResetComboState()
 {
 	bLanded = true;
 	bComboWindowOpen = false;
@@ -456,7 +427,7 @@ void UAuraProjectileSpell::ResetComboState()
 	}
 }
 
-void UAuraProjectileSpell::WaitForComboInput()
+void UAuraFireBolt::WaitForComboInput()
 {
 	if (!IsActive())
 	{
@@ -473,7 +444,7 @@ void UAuraProjectileSpell::WaitForComboInput()
 	ComboInputTask->ReadyForActivation();
 }
 
-void UAuraProjectileSpell::HandleComboInputPressed(float TimeWaited)
+void UAuraFireBolt::HandleComboInputPressed(float TimeWaited)
 {
 	ComboInputTask = nullptr;
 
@@ -490,7 +461,7 @@ void UAuraProjectileSpell::HandleComboInputPressed(float TimeWaited)
 	}
 }
 
-void UAuraProjectileSpell::CommitComboCooldownOnce()
+void UAuraFireBolt::CommitComboCooldownOnce()
 {
 	if (bComboCooldownCommitted)
 	{
@@ -503,7 +474,7 @@ void UAuraProjectileSpell::CommitComboCooldownOnce()
 	CommitAbilityCooldown(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true);
 }
 
-void UAuraProjectileSpell::FinishComboChain()
+void UAuraFireBolt::FinishComboChain()
 {
 	if (!IsActive())
 	{

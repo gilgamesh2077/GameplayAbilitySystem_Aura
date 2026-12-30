@@ -10,7 +10,16 @@
 #include "AbilitySystem/AuraAbilitySystemLibrary.h"
 #include "Interaction/CombatInterface.h"
 #include "Aura/AuraLogChannels.h"
+#include "Components/CapsuleComponent.h"
+#include "GameFramework/Character.h"
 
+
+static float CalculateRadialScale(double Distance, float Inner, float Outer)
+{
+	if (Outer <= Inner || Distance <= Inner) return 1.f;
+	const float Alpha = FMath::Min(1.f, static_cast<float>((Distance - Inner) / (Outer - Inner)));
+	return FMath::Lerp(0.1f, 1.f, FMath::Square(1.f - Alpha));
+}
 
 struct AuraDamageStatics
 {
@@ -148,7 +157,7 @@ void UExecCalc_Damage::DetermineKnockback(const FGameplayEffectSpec& Spec) const
 	if (const bool bKnockback = FMath::RandRange(1,100) <= SourceKnockbackChance)
 	{
 		FGameplayEffectContextHandle ContextHandle = Spec.GetContext();
-		UAuraAbilitySystemLibrary::SetIsKnockback(ContextHandle,true);
+		UAuraAbilitySystemLibrary::SetIsKnockback(ContextHandle,bKnockback);
 	}
 }
 
@@ -171,7 +180,7 @@ void UExecCalc_Damage::Execute_Implementation(const FGameplayEffectCustomExecuti
 	
 	
 	const FGameplayEffectSpec& Spec = ExecutionParams.GetOwningSpec();
-	
+	FGameplayEffectContextHandle EffectContextHandle = Spec.GetContext();
 	const FGameplayTagContainer* SourceTags = Spec.CapturedSourceTags.GetAggregatedTags();
 	const FGameplayTagContainer* TargetTags = Spec.CapturedTargetTags.GetAggregatedTags();
 
@@ -185,12 +194,28 @@ void UExecCalc_Damage::Execute_Implementation(const FGameplayEffectCustomExecuti
 	EvaluationParameters.SourceTags = SourceTags;
 	EvaluationParameters.TargetTags = TargetTags;
 	
+	float DamageScale = 1.f;
+	if (UAuraAbilitySystemLibrary::IsRadiusDamage(EffectContextHandle))
+	{
+		const FVector Origin = UAuraAbilitySystemLibrary::GetRadiusDamageOrigin(EffectContextHandle);
+		const double Distance = FVector::Dist2D(Origin, TargetAvatar->GetActorLocation());
+		const float Outer = UAuraAbilitySystemLibrary::GetRadiusDamageOuterRadius(EffectContextHandle);
+		const float Inner = FMath::Max(0.f, UAuraAbilitySystemLibrary::GetRadiusDamageInnerRadius(EffectContextHandle));
+		const ACharacter* Character = Cast<ACharacter>(TargetAvatar);
+		const float Radius = Character ? Character->GetCapsuleComponent()->GetScaledCapsuleRadius() : 0.f;
+		// The overlap query can select a character whose center is outside the blast.
+		if (Outer > 0.f && Distance > Outer + Radius)
+		{
+			return;
+		}
+		DamageScale = CalculateRadialScale(Distance, Inner, Outer);
+	}
+
 	// Knockback
 	DetermineKnockback(Spec);
 	
 	// Debuff
 	DetermineDebuff(ExecutionParams, Spec, EvaluationParameters);
-	
 	
 	// Get Damage Set by Caller
 	
@@ -229,8 +254,6 @@ void UExecCalc_Damage::Execute_Implementation(const FGameplayEffectCustomExecuti
 	TargetBlockChance = FMath::Max<float>(TargetBlockChance,0.f);
 	
 	const bool bBlocked = FMath::RandRange(1,100) <= TargetBlockChance;
-	
-	FGameplayEffectContextHandle EffectContextHandle = Spec.GetContext();
 	UAuraAbilitySystemLibrary::SetIsBlockedHit(EffectContextHandle,bBlocked);
 	
 	// If Block, halve the damage.
@@ -293,6 +316,11 @@ void UExecCalc_Damage::Execute_Implementation(const FGameplayEffectCustomExecuti
 		Damage = Damage * 2.f + SourceCriticalHitDamage;
 	}
 	
-	const FGameplayModifierEvaluatedData EvaluationData(UAuraAttributeSet::GetIncomingDamageAttribute(),EGameplayModOp::Additive,Damage);
+	Damage *= DamageScale;
+	if (UAuraAbilitySystemLibrary::IsRadiusDamage(EffectContextHandle))
+	{
+		UE_LOG(LogAura, Log, TEXT("[RadialDamage] %s FinalDamage=%.3f"), *GetNameSafe(TargetAvatar), Damage);
+	}
+	const FGameplayModifierEvaluatedData EvaluationData(UAuraAttributeSet::GetIncomingDamageAttribute(), EGameplayModOp::Additive, Damage);
 	OutExecutionOutput.AddOutputModifier(EvaluationData);
 }

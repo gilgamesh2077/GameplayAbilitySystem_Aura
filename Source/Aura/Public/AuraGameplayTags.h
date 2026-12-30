@@ -79,10 +79,15 @@ public:
 	FGameplayTag Abilities_Summon;
 	FGameplayTag Abilities_Fire_FireBolt;
 	FGameplayTag Abilities_Lightning_Electrocute;
+	FGameplayTag Abilities_Arcane_ArcaneShards;
 	FGameplayTag Abilities_HitReact;
 	FGameplayTag Abilities_ApplyMaxWalkSpeed;
 	FGameplayTag Abilities_ApplyFallingStatus;
 	FGameplayTag Abilities_ApplyWalkingStatus;
+	
+	FGameplayTag Abilities_Passive_HaloOfProtection;
+	FGameplayTag Abilities_Passive_LifeSiphon;
+	FGameplayTag Abilities_Passive_ManaSiphon;
 	
 	FGameplayTag Abilities_None;
 	
@@ -104,6 +109,7 @@ public:
 	FGameplayTag Cooldown_Summon;
 	FGameplayTag Cooldown_Fire_FireBolt;
 	FGameplayTag Cooldown_Lightning_Electrocute;
+	FGameplayTag Cooldown_Arcane_ArcaneShards;
 	
 	//CombatSocket
 	FGameplayTag CombatSocket_Weapon;

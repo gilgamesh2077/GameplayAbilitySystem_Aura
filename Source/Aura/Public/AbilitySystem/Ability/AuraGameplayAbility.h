@@ -24,6 +24,10 @@ public:
 	virtual FString GetNextLevelDescription(int32 Level);
 	static FString GetLockedDescription(int32 Level);
 	
+	// 技能信息 
+	float GetManaCost(float InLevel = 1.f) const;
+	float GetCooldown(float InLevel = 1.f) const; 
+	
 	// 整段连击只提交一次冷却：窗口结束没接上 / 被取消 / 蒙太奇播完，先到者生效
 	bool bComboCooldownCommitted = true;
 };

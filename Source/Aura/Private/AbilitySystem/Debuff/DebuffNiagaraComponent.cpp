@@ -81,6 +81,12 @@ void UDebuffNiagaraComponent::DebuffChanged(const FGameplayTag CallbackTag, int3
 	{
 		Activate();
 	}
+	else if (bDeactivateImmediately)
+	{
+		// Deactivate() 只让发射器停止生成，已经在飞的粒子会继续播完；
+		// DeactivateImmediate() 才会让整个系统立刻进入 Complete 并清掉现有粒子。
+		DeactivateImmediate();
+	}
 	else
 	{
 		Deactivate();
@@ -89,7 +95,14 @@ void UDebuffNiagaraComponent::DebuffChanged(const FGameplayTag CallbackTag, int3
 
 void UDebuffNiagaraComponent::OnOwnerDeath(AActor* DeadActor)
 {
-	Deactivate();
+	if (bDeactivateImmediately)
+	{
+		DeactivateImmediate();
+	}
+	else
+	{
+		Deactivate();
+	}
 }
 
 

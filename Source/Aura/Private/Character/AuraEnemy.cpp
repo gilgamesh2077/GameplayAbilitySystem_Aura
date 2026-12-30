@@ -63,10 +63,10 @@ void AAuraEnemy::BeginPlay()
 
 void AAuraEnemy::InitAbilityActorInfo()
 {
-
-	
 	AbilitySystemComponent->InitAbilityActorInfo(this,this);
 	UAuraAbilitySystemComponent* AuraASC = Cast<UAuraAbilitySystemComponent>(AbilitySystemComponent);
+	AbilitySystemComponent->RegisterGameplayTagEvent(FAuraGameplayTags::Get().Debuff_Stun, EGameplayTagEventType::NewOrRemoved).AddUObject(this,&AAuraEnemy::StunTagChanged);
+	
 	AuraASC->AbilitySystemInfoSet();
 
 	if (HasAuthority())
@@ -92,6 +92,7 @@ void AAuraEnemy::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifeti
 AAuraEnemy::AAuraEnemy()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	BaseWalkSpeed = 250.f;
 
 	GetMesh()->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
 
@@ -130,6 +131,8 @@ void AAuraEnemy::PossessedBy(AController* NewController)
 	
 	// 先写黑板键，再启动行为树：避免行为树首帧读到这些键的默认值(false)后不再重估
 	AuraAIController->GetBlackboardComponent()->SetValueAsBool(FName("HitReacting"),false);
+	AuraAIController->GetBlackboardComponent()->SetValueAsBool(FName("IsStunned"),bIsStunned);
+	AuraAIController->GetBlackboardComponent()->SetValueAsBool(FName("IsShocked"),bIsShocked);
 	AuraAIController->GetBlackboardComponent()->SetValueAsBool(FName("RangedAttacker"),CharacterClass == ECharacterClass::Ranger);
 	AuraAIController->GetBlackboardComponent()->SetValueAsBool(FName("ElementalistAttacker"),CharacterClass == ECharacterClass::Elementalist);
 	AuraAIController->GetBlackboardComponent()->SetValueAsBool(FName("RemoteAttacker"),CharacterClass != ECharacterClass::Warrior);
@@ -236,6 +239,33 @@ void AAuraEnemy::Tick(float DeltaSeconds)
 	else if (CurrentFocus)
 	{
 		AuraAIController->ClearFocus(EAIFocusPriority::Gameplay);
+	}
+}
+
+void AAuraEnemy::StunTagChanged(const FGameplayTag CallbackTag, int32 NewCount)
+{
+	bIsStunned = NewCount > 0;
+	GetCharacterMovement()->MaxWalkSpeed = bIsStunned ? 0.f : BaseWalkSpeed;
+	if (HasAuthority())
+		AuraAIController->GetBlackboardComponent()->SetValueAsBool(FName("IsStunned"),bIsStunned);
+}
+
+void AAuraEnemy::SetIsShocked_Implementation(bool InIsShocked)
+{
+	Super::SetIsShocked_Implementation(InIsShocked);
+	// 行为树的主动作选择器用 "IsShocked is 未设置" 做门控；这里只改服务器上的黑板。
+	// bIsShocked 本身会复制给客户端，客户端的动画蓝图直接读属性，不依赖黑板。
+	if (HasAuthority() && AuraAIController)
+	{
+		if (UBlackboardComponent* Blackboard = AuraAIController->GetBlackboardComponent())
+		{
+			Blackboard->SetValueAsBool(FName("IsShocked"), InIsShocked);
+		}
+		if (InIsShocked)
+		{
+			// 黑板门控只会让 BT 中断任务；后撤任务（MoveAwayFromTarget）被中断时不会自己停路径跟随。
+			AuraAIController->StopMovement();
+		}
 	}
 }
 

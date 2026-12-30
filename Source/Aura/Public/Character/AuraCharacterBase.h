@@ -17,6 +17,7 @@ class UAttributeSet;
 class UGameplayEffect;
 class UMotionWarpingComponent;
 class UAnimMontage;
+class UPassiveNiagaraComponent;
 
 UCLASS(Abstract)
 class AURA_API AAuraCharacterBase : public ACharacter, public IAbilitySystemInterface , public ICombatInterface
@@ -24,11 +25,17 @@ class AURA_API AAuraCharacterBase : public ACharacter, public IAbilitySystemInte
 	GENERATED_BODY()
 
 public:
+	
+	virtual void Tick(float DeltaTime) override;
+	
 	virtual void BeginPlay() override;
 	
 	virtual void OnMovementModeChanged(EMovementMode PrevMovementMode, uint8 PreviousCustomMode = 0) override;
 	
 	AAuraCharacterBase();
+	
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const;
+	
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 	UAttributeSet* GetAttributeSet() const { return AttributeSet; }
 	
@@ -49,6 +56,7 @@ public:
 	
 	UPROPERTY(BlueprintAssignable)
 	FOnDeath OnDeath;
+	
 	
 	UFUNCTION(NetMulticast, Reliable)
 	virtual void MulticastHandleDeath(const FVector& Character_DeathImpulse , const FVector& Weapon_DeathImpulse);
@@ -95,9 +103,21 @@ public:
 	virtual FName GetElectrocuteSocketName_Implementation() override;
 	
 	virtual USkeletalMeshComponent* GetCharacterMeshComponent_Implementation() override;
+	
+	virtual bool IsShocked_Implementation() const override;
+	
+	virtual void SetIsShocked_Implementation(bool InIsShocked)override;
 	/*
 	 * Combat Interface
 	 */
+	
+	UPROPERTY(Replicated, BlueprintReadOnly)
+	bool bIsStunned = false;
+	
+	UPROPERTY(Replicated, BlueprintReadOnly)
+	bool bIsShocked= false;
+	
+	virtual void StunTagChanged(const FGameplayTag CallbackTag, int32 NewCount);
 protected:
 	
 	UPROPERTY(EditAnywhere, BLueprintReadOnly ,Category = "Combat")
@@ -172,6 +192,9 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly , Category = "Character Class Defaults")
 	ECharacterClass CharacterClass = ECharacterClass::Warrior;
 	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly ,Category = "Combat")
+	float BaseWalkSpeed = 600.f;
+	
 private:
 	
 	UPROPERTY(EditAnywhere,Category="Abilities")
@@ -192,5 +215,18 @@ private:
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UDebuffNiagaraComponent> BurnDebuffComponent;
 	
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UDebuffNiagaraComponent> StunDebuffComponent;
 	
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UPassiveNiagaraComponent> HaloOfProtectionNiagaraComponent;
+	
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UPassiveNiagaraComponent> LifeSiphonNiagaraComponent;
+	
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UPassiveNiagaraComponent> ManaSiphonNiagaraComponent;
+	
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<USceneComponent> EffectAttachComponent;
 };

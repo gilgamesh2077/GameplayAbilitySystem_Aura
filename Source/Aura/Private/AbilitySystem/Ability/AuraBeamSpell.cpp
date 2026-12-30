@@ -177,7 +177,11 @@ void UAuraBeamSpell::RefreshChainTargets(AActor* Primary)
 	if (Primary) FindChainTargets(Primary, Targets);
 
 	const bool bOriginChanged = ChainOrigin.IsStale() || ChainOrigin.Get() != Primary;
-	ChainOrigin = Primary;
+	// Primary 不是 ChainCues 的 key，旧主目标必须在这里单独清。
+	// 之前用 ChainOrigin 赋值后的旧指针同时做 false/true，导致旧主目标永远停在 ShockLoop，
+	// 新主目标也要等下一帧才进入 ShockLoop。
+	AActor* PreviousOrigin = ChainOrigin.Get();
+	
 	for (auto It = ChainCues.CreateIterator(); It; ++It)
 	{
 		if (bOriginChanged || !Targets.Contains(It.Key().Get()))
@@ -185,10 +189,29 @@ void UAuraBeamSpell::RefreshChainTargets(AActor* Primary)
 			if (AActor* Previous = It.Key().Get())
 			{
 				UGameplayCueFunctionLibrary::RemoveGameplayCueOnActor(Previous, ShockLoopTag(), It.Value());
+				if (Previous->Implements<UCombatInterface>())
+				{
+					ICombatInterface::Execute_SetIsShocked(Previous, false);
+				}
 			}
 			It.RemoveCurrent();
 		}
 	}
+
+	if (bOriginChanged)
+	{
+		// 新主目标可能刚从旧主目标的分支列表中移除，所以要在清理旧分支之后再把它置为 true。
+		if (PreviousOrigin && PreviousOrigin->Implements<UCombatInterface>())
+		{
+			ICombatInterface::Execute_SetIsShocked(PreviousOrigin, false);
+		}
+		ChainOrigin = Primary;
+		if (Primary && Primary->Implements<UCombatInterface>())
+		{
+			ICombatInterface::Execute_SetIsShocked(Primary, true);
+		}
+	}
+
 	for (AActor* Target : Targets)
 	{
 		if (ChainCues.Contains(Target)) continue;
@@ -199,6 +222,10 @@ void UAuraBeamSpell::RefreshChainTargets(AActor* Primary)
 		Params.TargetAttachComponent = Primary->GetRootComponent();
 		Params.Instigator = OwnerCharacter;
 		UGameplayCueFunctionLibrary::AddGameplayCueOnActor(Target, ShockLoopTag(), Params);
+		if (Target->Implements<UCombatInterface>())
+		{
+			ICombatInterface::Execute_SetIsShocked(Target, true);
+		}
 	}
 	if (AAuraCharacter* Caster = Cast<AAuraCharacter>(OwnerCharacter); IsValid(Caster))
 	{
@@ -225,9 +252,20 @@ void UAuraBeamSpell::StopBeam()
 	BeamHitActor = nullptr;
 }
 
-void UAuraBeamSpell::EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
-	const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled)
+void UAuraBeamSpell::DamageResolution()
 {
+	TArray<AActor*> ChainTargetsEnemies = GetLinkedEnemies();
+	for (auto Target : ChainTargetsEnemies)
+	{
+		FDamageEffectParams Params = MakeDamageEffectParamsFromClassDefaults(Target);
+		UAuraAbilitySystemLibrary::ApplyDamageEffect(Params);
+	}
+}
+
+void UAuraBeamSpell::EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+                                const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled)
+{
+	DamageResolution();
 	StopBeam();
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }

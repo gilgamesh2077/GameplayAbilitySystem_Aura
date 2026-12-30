@@ -21,6 +21,10 @@ public:
 	
 	UPROPERTY(VisibleAnywhere)
 	FGameplayTag DebuffTag;
+	
+	/** true：Debuff 移除时立刻结束系统并清掉已有粒子；false：调用 Deactivate()，只停止新生成，等现有粒子自然播完 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Debuff")
+	bool bDeactivateImmediately = false;
 protected:
 	// Called when the game starts
 	virtual void BeginPlay() override;

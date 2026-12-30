@@ -133,7 +133,20 @@ void UBTTask_Attack::UnbindAbilityEnded()
 
 void UBTTask_Attack::OnTaskFinished(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory, EBTNodeResult::Type TaskResult)
 {
-	// 无论正常结束还是被打断，都清理委托绑定
-	UnbindAbilityEnded();
+	if (TaskResult == EBTNodeResult::Aborted && CachedASC.IsValid() && ActiveAbilityTag.IsValid())
+	{
+		// 黑板门控（IsStunned / IsShocked）打断攻击任务时，只解绑委托并不会停掉已经激活的技能，
+		// 敌人仍会把攻击或召唤蒙太奇播完。先解绑再取消，避免 CancelAbilities 的 AbilityEnded 回调重入。
+		UAbilitySystemComponent* ASC = CachedASC.Get();
+		FGameplayTagContainer AbilityTags;
+		AbilityTags.AddTag(ActiveAbilityTag);
+		UnbindAbilityEnded();
+		ASC->CancelAbilities(&AbilityTags);
+	}
+	else
+	{
+		// 无论正常结束还是被打断，都清理委托绑定
+		UnbindAbilityEnded();
+	}
 	Super::OnTaskFinished(OwnerComp, NodeMemory, TaskResult);
 }

@@ -21,7 +21,7 @@ public:
 	void CauseDamage(AActor* TargetActor);
 	
 	UFUNCTION(BlueprintPure)
-	FDamageEffectParams MakeDamageEffectParamsFromClassDefaults(AActor* TargetActor = nullptr) const;
+	FDamageEffectParams MakeDamageEffectParamsFromClassDefaults(AActor* TargetActor = nullptr , FVector InRadiusDamageOrigin = FVector::ZeroVector) const;
 	
 	UFUNCTION(BlueprintPure)
 	float GetDamageAtLevel() const;
@@ -51,4 +51,13 @@ public:
 	
 	UPROPERTY(EditDefaultsOnly , Category = "Knockback")
 	float KnockbackChance = 60.f;
+	
+	UPROPERTY(EditDefaultsOnly , Category = "Damage")
+	bool bIsRadiusDamage = false;
+	
+	UPROPERTY(EditDefaultsOnly , BlueprintReadOnly, Category = "Damage")
+	float RadiusDamageInnerRadius = 0.f;
+	
+	UPROPERTY(EditDefaultsOnly , BlueprintReadOnly, Category = "Damage")
+	float RadiusDamageOuterRadius = 0.f;
 };

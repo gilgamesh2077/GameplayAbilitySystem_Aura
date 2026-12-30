@@ -17,7 +17,7 @@ void UAuraDamageGameplayAbility::CauseDamage(AActor* TargetActor)
 	
 }
 
-FDamageEffectParams UAuraDamageGameplayAbility::MakeDamageEffectParamsFromClassDefaults(AActor* TargetActor) const 
+FDamageEffectParams UAuraDamageGameplayAbility::MakeDamageEffectParamsFromClassDefaults(AActor* TargetActor,FVector InRadiusDamageOrigin) const 
 {
 	FDamageEffectParams Params;
 	Params.WorldContextObject = GetAvatarActorFromActorInfo();
@@ -32,6 +32,23 @@ FDamageEffectParams UAuraDamageGameplayAbility::MakeDamageEffectParamsFromClassD
 	Params.Weapon_DeathImpulseMagnitude = Weapon_DeathImpulseMagnitude;
 	Params.KnockbackMagnitude = KnockbackMagnitude;
 	Params.KnockbackChance = KnockbackChance;
+	if (bIsRadiusDamage)
+	{
+		Params.bIsRadiusDamage = bIsRadiusDamage;
+		Params.RadiusDamageOrigin = InRadiusDamageOrigin;
+		Params.RadiusDamageInnerRadius = RadiusDamageInnerRadius;
+		Params.RadiusDamageOuterRadius = RadiusDamageOuterRadius;
+
+		if (IsValid(TargetActor))
+		{
+			// Launch straight up when the target is directly above the impact.
+			const FVector Outward = (TargetActor->GetActorLocation() - InRadiusDamageOrigin).GetSafeNormal2D();
+			const FVector Direction = (Outward + FVector::UpVector).GetSafeNormal();
+			Params.KnockbackImpulse = Direction * Params.KnockbackMagnitude;
+			Params.Character_DeathImpulse = Direction * Params.Character_DeathImpulseMagnitude;
+			Params.Weapon_DeathImpulse = Direction * Params.Weapon_DeathImpulseMagnitude;
+		}
+	}
 	return Params;
 }
 

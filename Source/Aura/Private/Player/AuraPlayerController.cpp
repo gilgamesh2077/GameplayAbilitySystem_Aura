@@ -17,6 +17,8 @@
 #include "GameFramework/PlayerInput.h"
 #include "KeyState.h"
 #include "UI/Widget/DamageTextComponent.h"
+#include "Actor/MagicCircle.h"
+#include "Components/DecalComponent.h"
 
 AAuraPlayerController::AAuraPlayerController()
 {
@@ -30,6 +32,7 @@ void AAuraPlayerController::PlayerTick(float DeltaTime)
 	Super::PlayerTick(DeltaTime);
 	CursorTrace();
 	AutoRun();
+	UpdateMagicCircleLocation();
 }
 
 void AAuraPlayerController::ShowDamageNumber_Implementation(float DamageAmount , ACharacter * TargetCharacter, bool bBlockedHit, bool bCriticalHit , bool bDebuff,const FGameplayTag& DamageType)
@@ -66,7 +69,9 @@ void AAuraPlayerController::AutoRun()
 
 void AAuraPlayerController::CursorTrace()
 {
-	GetHitResultUnderCursor(ECC_Visibility,false,CursorHit);
+	// 魔法阵和技能共用地面落点，敌人悬停检测不能覆盖它。
+	const bool bAimingCircle = IsValid(MagicCircle);
+	GetHitResultUnderCursor(bAimingCircle ? ECC_ExcludePlayers : ECC_Visibility, false, CursorHit);
 	if (!CursorHit.bBlockingHit)
 	{
 		// 鼠标指向地图外（天空/地图边界外）：必须清掉悬停目标。
@@ -78,8 +83,13 @@ void AAuraPlayerController::CursorTrace()
 		return;
 	}
 	
+	FHitResult HoverHit;
+	if (bAimingCircle)
+	{
+		GetHitResultUnderCursor(ECC_Visibility, false, HoverHit);
+	}
 	LastActor = ThisActor;
-	ThisActor = Cast<IEnemyInterface>(CursorHit.GetActor());
+	ThisActor = Cast<IEnemyInterface>(bAimingCircle ? HoverHit.GetActor() : CursorHit.GetActor());
 	
 	/*
 	 * 对于鼠标的线性追踪，结果有如下情况
@@ -125,6 +135,31 @@ bool AAuraPlayerController::InputKey(const FInputKeyEventArgs& Params)
 		return true;
 	}
 	return bHandled;
+}
+
+void AAuraPlayerController::ShowMagicCircle(UMaterialInterface* DecalMaterial)
+{
+	if (!IsValid(MagicCircle))
+	{
+		MagicCircle = GetWorld()->SpawnActor<AMagicCircle>(MagicCircleClass);
+		// 首帧也使用地面落点，避免沿用上一帧的敌人表面坐标。
+		CursorTrace();
+		UpdateMagicCircleLocation();
+
+		if (IsValid(MagicCircle) && DecalMaterial)
+		{
+			MagicCircle->MagicCircleDecal->SetMaterial(0,DecalMaterial);
+		}
+	}
+}
+
+
+void AAuraPlayerController::HideMagicCircle()
+{
+	if (IsValid(MagicCircle))
+	{
+		MagicCircle->Destroy();
+	}
 }
 
 void AAuraPlayerController::AbilityInputTagPressed(FGameplayTag InputTag)
@@ -365,5 +400,21 @@ void AAuraPlayerController::CancelComboAttackForMovement()
 	if (ASC && ASC->IsComboAttackInterruptible())// 只有在可以打断的时候才可以通过移动打断
 	{
 		ASC->CancelComboAttackAbilities();
+	}
+}
+
+bool AAuraPlayerController::GetMagicCircleHit(FHitResult& OutHit) const
+{
+	if (!IsValid(MagicCircle) || !CursorHit.bBlockingHit) return false;
+	OutHit = CursorHit;
+	OutHit.Location = OutHit.ImpactPoint = MagicCircle->GetActorLocation();
+	return true;
+}
+
+void AAuraPlayerController::UpdateMagicCircleLocation()
+{
+	if (IsValid(MagicCircle) && CursorHit.bBlockingHit)
+	{
+		MagicCircle->SetActorLocation(CursorHit.ImpactPoint);
 	}
 }

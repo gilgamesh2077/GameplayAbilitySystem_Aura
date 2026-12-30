@@ -36,6 +36,25 @@ bool FAuraGameplayEffectContext::NetSerialize(FArchive& Ar, class UPackageMap* M
 		{
 			RepBits |= 1 << 6;
 		}
+		if (bIsRadiusDamage)
+		{
+			RepBits |= 1 << 7;
+			
+			if (RadiusDamageInnerRadius > 0.f)
+			{
+				RepBits |= 1 << 8;
+			}
+			
+			if (RadiusDamageOuterRadius > 0.f)
+			{
+				RepBits |= 1 << 9;
+			}
+			
+			if (!RadiusDamageOrigin.IsZero())
+			{
+				RepBits |= 1 << 10;
+			}
+		}
 	}
 
 	// Super writes its own RepBits + payload first (Instigator, EffectCauser, SourceObject,
@@ -43,7 +62,7 @@ bool FAuraGameplayEffectContext::NetSerialize(FArchive& Ar, class UPackageMap* M
 	// both ends - never write a payload before the bits that describe it.
 	Super::NetSerialize(Ar, Map, bOutSuccess);
 	
-	Ar.SerializeBits(&RepBits, 7);
+	Ar.SerializeBits(&RepBits, 11);
 
 	// Pure flag fields: they carry no extra bytes, so deriving them from RepBits on load is
 	// enough. These do NOT need to be written again.
@@ -51,6 +70,7 @@ bool FAuraGameplayEffectContext::NetSerialize(FArchive& Ar, class UPackageMap* M
 	bIsCriticalHit = (RepBits & (1 << 1)) != 0;
 	bIsSuccessfulDebuff = (RepBits & (1 << 2)) != 0;
 	bKnockback = (RepBits & (1 << 6)) != 0;
+	bIsRadiusDamage = (RepBits & (1 << 7)) != 0;
 
 	// Fields with a payload: the SAME bit test must gate the read and the write, and both
 	// ends must execute them in the same order, otherwise the archive stream desyncs.
@@ -80,6 +100,22 @@ bool FAuraGameplayEffectContext::NetSerialize(FArchive& Ar, class UPackageMap* M
 	if (RepBits & (1 << 6))
 	{
 		KnockbackImpulse.NetSerialize(Ar,Map,bOutSuccess);
+	}
+	
+	if (RepBits & (1 << 7))
+	{
+		if (RepBits & (1 << 8))
+		{
+			Ar << RadiusDamageInnerRadius;
+		}
+		if (RepBits & (1 << 9))
+		{
+			Ar << RadiusDamageOuterRadius;
+		}
+		if (RepBits & (1 << 10))
+		{
+			RadiusDamageOrigin.NetSerialize(Ar,Map,bOutSuccess);
+		}
 	}
 
 	bOutSuccess = true;
